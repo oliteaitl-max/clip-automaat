@@ -62,9 +62,13 @@ def download_media(cfg, media_dir):
         marker = os.path.join(media_dir, f".done_{folder_id}")
         if os.path.exists(marker):
             continue
-        out = os.path.join(media_dir, folder_id)
-        gdown.download_folder(id=folder_id, output=out, quiet=False)
-        open(marker, "w").close()
+        # Met een slash aan het eind maakt gdown een submap met de Drive-mapnaam.
+        try:
+            gdown.download_folder(id=folder_id, output=media_dir + os.sep, quiet=False)
+            open(marker, "w").close()
+        except Exception as e:  # een los bestand dat faalt mag de run niet stoppen
+            print(f"Let op: niet alles uit map {folder_id} gedownload ({e}). "
+                  "Volgende run probeert het opnieuw.")
 
 
 def list_videos(media_dir):
