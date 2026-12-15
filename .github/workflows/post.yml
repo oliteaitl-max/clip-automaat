@@ -1,0 +1,100 @@
+name: Clips posten
+
+on:
+  schedule:
+    # GitHub rekent in UTC. Beide tijden staan erin voor winter- en zomertijd;
+    # het script post alleen als het in Nederland rond 7:30 of 19:00 is.
+    - cron: "30 5,6 * * *"
+    - cron: "0 17,18 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = YouTube privé, droog = alleen clips maken, live = echt posten"
+        type: choice
+        options: [test, droog, live]
+        default: test
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: clips-posten
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Programma's installeren
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q -r requirements.txt
+
+      - name: Beeldmateriaal uit cache
+        uses: actions/cache@v4
+        with:
+          path: media
+          key: media-${{ hashFiles('config.json') }}
+          restore-keys: media-
+
+      - name: Clips maken en posten
+        id: run
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          case "${{ github.event_name }}/${{ inputs.mode }}" in
+            schedule/*)     python -m clipper.main --scheduled ;;
+            */droog)        python -m clipper.main --dry-run ;;
+            */live)         python -m clipper.main ;;
+            *)              python -m clipper.main --test ;;
+          esac
+
+      - name: Clips bewaren (90 dagen, voor Clip Army-controles)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clips-${{ github.run_id }}
+          path: out/*.mp4
+          retention-days: 90
+          if-no-files-found: ignore
+
+      - name: Clips archiveren in een release (blijft bewaard)
+        if: steps.run.outputs.posted != '' && steps.run.outputs.posted != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="clips-$(TZ=Europe/Amsterdam date +%Y-%m)"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --notes "Geposte clips"
+          gh release upload "$tag" out/*.mp4 --clobber
+
+      - name: Logboek en status opslaan
+        if: always()
+        run: |
+          git config user.name "clip-automaat"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/state.json log/posts.csv
+          git diff --cached --quiet || (git commit -m "Logboek bijgewerkt" && git push)
+
+      - name: Mail sturen om in te dienen
+        if: (steps.run.outputs.posted != '' && steps.run.outputs.posted != '0') || steps.run.outputs.failed != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ steps.run.outputs.posted }}" != "0" ]; then
+            title="Indienen vóór ${{ steps.run.outputs.deadline }}: ${{ steps.run.outputs.posted }} nieuwe clip(s)"
+          else
+            title="Posten mislukt om $(TZ=Europe/Amsterdam date +%H:%M)"
+          fi
+          gh issue create --title "$title" --body-file out/summary.md --assignee "${{ github.repository_owner }}"

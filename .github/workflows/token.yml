@@ -1,0 +1,25 @@
+name: Instagram-token verlengen
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"   # elke maandag
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+      - name: Token verlengen en opslaan
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          new=$(python -c "from clipper.publish import instagram_refresh_token as r; print(r())")
+          echo "::add-mask::$new"
+          gh secret set IG_ACCESS_TOKEN --body "$new" --repo "${{ github.repository }}"
+          echo "Instagram-token verlengd."

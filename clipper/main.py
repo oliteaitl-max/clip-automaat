@@ -1,0 +1,174 @@
+"""Hoofdscript: kiest het tijdslot, maakt per platform een clip en post die.
+
+Gebruik:
+  python -m clipper.main --scheduled          # vanuit het schema (controleert het tijdslot)
+  python -m clipper.main --dry-run            # alleen clips maken, niets posten
+  python -m clipper.main --test               # YouTube privé, Instagram overslaan
+  python -m clipper.main --platforms youtube  # alleen dit platform
+"""
+import argparse
+import csv
+import datetime as dt
+import json
+import os
+import random
+import sys
+from zoneinfo import ZoneInfo
+
+from . import moco, publish
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONFIG = os.path.join(ROOT, "config.json")
+STATE = os.path.join(ROOT, "state", "state.json")
+LOG = os.path.join(ROOT, "log", "posts.csv")
+OUT = os.path.join(ROOT, "out")
+MEDIA = os.path.join(ROOT, "media")
+
+CAMPAIGNS = {"moco": moco}
+
+
+def load(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def save(path, data):
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+
+
+def current_slot(cfg, now):
+    """Geeft 'YYYY-MM-DD HH:MM' terug als we binnen een tijdslot zitten, anders None."""
+    before = cfg["slot_window_minutes"]["before"]
+    after = cfg["slot_window_minutes"]["after"]
+    for s in cfg["slots"]:
+        h, m = map(int, s.split(":"))
+        slot = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        delta = (now - slot).total_seconds() / 60
+        if -before <= delta <= after:
+            return slot.strftime("%Y-%m-%d %H:%M")
+    return None
+
+
+def active_campaigns(cfg, today):
+    out = []
+    for c in cfg["campaigns"]:
+        if not c.get("enabled") or c["id"] not in CAMPAIGNS:
+            continue
+        if c.get("start") and today < dt.date.fromisoformat(c["start"]):
+            continue
+        if c.get("end") and today > dt.date.fromisoformat(c["end"]):
+            continue
+        out.append(c)
+    return out
+
+
+def write_output(key, value):
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"{key}={value}\n")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--scheduled", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--test", action="store_true")
+    ap.add_argument("--platforms", default=None)
+    args = ap.parse_args()
+
+    cfg = load(CONFIG)
+    state = load(STATE)
+    tz = ZoneInfo(cfg["timezone"])
+    now = dt.datetime.now(tz)
+
+    if cfg.get("paused"):
+        print("Gepauzeerd in config.json, er wordt niets gepost.")
+        return 0
+
+    slot = None
+    if args.scheduled:
+        slot = current_slot(cfg, now)
+        if not slot:
+            print(f"Geen tijdslot rond {now:%H:%M}, klaar.")
+            return 0
+        if slot in state.get("done_slots", []):
+            print(f"Tijdslot {slot} is al gedaan, klaar.")
+            return 0
+
+    campaigns = active_campaigns(cfg, now.date())
+    if not campaigns:
+        print("Geen actieve campagne. Voeg een campagne toe in config.json.")
+        write_output("posted", "0")
+        return 0
+
+    platforms = args.platforms.split(",") if args.platforms else list(cfg["platforms"])
+    if args.test and not args.platforms:
+        platforms = ["youtube"]
+
+    os.makedirs(OUT, exist_ok=True)
+    rng = random.Random()
+    results = []
+    errors = []
+    stamp = now.strftime("%Y%m%d-%H%M")
+    for i, platform in enumerate(platforms):
+        camp = campaigns[(len(state.get("done_slots", [])) + i) % len(campaigns)]
+        mod = CAMPAIGNS[camp["id"]]
+        media_dir = os.path.join(MEDIA, camp["id"])
+        mod.download_media(camp, media_dir)
+        out_path = os.path.join(OUT, f"{stamp}-{camp['id']}-{platform}.mp4")
+        meta = mod.make_clip(camp, media_dir, out_path, state, rng, now.month)
+        print(f"Clip gemaakt: {out_path} ({meta['duration']} s, hook: {meta['hook']})")
+        if args.dry_run:
+            results.append((camp, platform, "(niet gepost, test zonder posten)", out_path))
+            continue
+        try:
+            if platform == "youtube":
+                link = publish.youtube_upload(
+                    out_path, meta["title"], meta["caption"],
+                    privacy="private" if args.test else "public",
+                    tags=["amsterdam", "mocomuseum", "museum"])
+            elif platform == "instagram":
+                link = publish.instagram_upload(out_path, meta["caption"])
+            else:
+                raise ValueError(f"Onbekend platform {platform}")
+            print(f"Gepost op {platform}: {link}")
+            results.append((camp, platform, link, out_path))
+        except Exception as e:  # het andere platform moet gewoon doorgaan
+            print(f"FOUT bij {platform}: {e}", file=sys.stderr)
+            errors.append(f"{platform}: {e}")
+
+    posted_at = dt.datetime.now(tz)
+    deadline = posted_at + dt.timedelta(hours=cfg["submit_within_hours"])
+    if not args.dry_run:
+        with open(LOG, "a", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            for camp, platform, link, path in results:
+                w.writerow([posted_at.strftime("%Y-%m-%d %H:%M"), camp["id"], platform, link,
+                            deadline.strftime("%H:%M"), os.path.basename(path)])
+        if slot:
+            state.setdefault("done_slots", []).append(slot)
+            state["done_slots"] = state["done_slots"][-60:]
+    save(STATE, state)
+
+    lines = []
+    if results and not args.dry_run:
+        lines.append(f"**Indienen vóór {deadline:%H:%M}** op cliparmy.nl "
+                     "(Campagnes > campagne openen > Submit Video).\n")
+        for camp, platform, link, _ in results:
+            lines.append(f"- {camp['name']} – {platform}: {link}")
+    if errors:
+        lines.append("\n**Mislukt:**")
+        lines += [f"- {e}" for e in errors]
+    with open(os.path.join(OUT, "summary.md"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    write_output("posted", str(len(results) if not args.dry_run else 0))
+    write_output("deadline", deadline.strftime("%H:%M"))
+    write_output("failed", str(len(errors)))
+    return 1 if errors and not results else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

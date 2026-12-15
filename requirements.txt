@@ -1,0 +1,4 @@
+gdown>=5.2.0
+requests>=2.31
+google-api-python-client>=2.130
+google-auth>=2.29
