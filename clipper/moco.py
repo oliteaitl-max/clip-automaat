@@ -63,7 +63,7 @@ def download_media(cfg, media_dir):
         if os.path.exists(marker):
             continue
         out = os.path.join(media_dir, folder_id)
-        gdown.download_folder(id=folder_id, output=out, quiet=False, remaining_ok=True)
+        gdown.download_folder(id=folder_id, output=out, quiet=False)
         open(marker, "w").close()
 
 
