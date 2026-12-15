@@ -1,11 +1,13 @@
 {
-  "done_slots": [],
+  "done_slots": [
+    "2026-12-15 19:00"
+  ],
   "shot_uses": {
     "IMG_4395.mov": 1,
-    "IMG_7557.MOV": 2,
+    "IMG_7557.MOV": 3,
     "IMG_4457.mov": 1,
     "IMG_9559.MOV": 1,
-    "IMG_3572.MOV": 1,
+    "IMG_3572.MOV": 2,
     "IMG_0431 2.MOV": 1,
     "IMG_0259.MOV": 1,
     "IMG_7563.MOV": 1,
@@ -20,12 +22,24 @@
     "IMG_9557.MOV": 1,
     "IMG_3598.MOV": 1,
     "IMG_0394.MOV": 1,
-    "IMG_3591 2.MOV": 1
+    "IMG_3591 2.MOV": 1,
+    "IMG_1957 (1).MOV": 1,
+    "IMG_5079.MOV": 1,
+    "IMG_0522.MOV": 1,
+    "IMG_5483.mov": 1,
+    "IMG_0438 2.MOV": 1,
+    "Moco B-roll 031 Basquiat.MOV": 1,
+    "IMG_7394.MOV": 1,
+    "Moco B-roll 017 The Weeknd Statue.MOV": 1,
+    "IMG_0483 (1).MOV": 1,
+    "IMG_3381.mov": 1
   },
   "hook_uses": {
     "Sla dit op voor je volgende dagje uit": 1,
     "Regen in Amsterdam? Dit is je plan": 1,
     "Hier loop je niet zomaar langs de kunst": 1,
-    "Kunst die je niet alleen bekijkt maar beleeft": 1
+    "Kunst die je niet alleen bekijkt maar beleeft": 1,
+    "Nog geen plan voor de feestdagen?": 1,
+    "Kerstvakantie in Amsterdam? Hier heen": 1
   }
 }
