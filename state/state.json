@@ -1,1 +1,17 @@
-{"done_slots": [], "shot_uses": {}, "hook_uses": {}}
+{
+  "done_slots": [],
+  "shot_uses": {
+    "IMG_4395.mov": 1,
+    "IMG_7557.MOV": 2,
+    "IMG_4457.mov": 1,
+    "IMG_9559.MOV": 1,
+    "IMG_3572.MOV": 1,
+    "IMG_0431 2.MOV": 1,
+    "IMG_0259.MOV": 1,
+    "IMG_7563.MOV": 1
+  },
+  "hook_uses": {
+    "Sla dit op voor je volgende dagje uit": 1,
+    "Regen in Amsterdam? Dit is je plan": 1
+  }
+}
