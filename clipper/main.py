@@ -15,7 +15,7 @@ import random
 import sys
 from zoneinfo import ZoneInfo
 
-from . import moco, publish
+from . import intents, moco, publish
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, "config.json")
@@ -24,7 +24,7 @@ LOG = os.path.join(ROOT, "log", "posts.csv")
 OUT = os.path.join(ROOT, "out")
 MEDIA = os.path.join(ROOT, "media")
 
-CAMPAIGNS = {"moco": moco}
+CAMPAIGNS = {"moco": moco, "intents": intents}
 
 
 def load(path):
@@ -141,7 +141,7 @@ def main():
                 link = publish.youtube_upload(
                     out_path, meta["title"], meta["caption"],
                     privacy="private" if args.test else "public",
-                    tags=["amsterdam", "mocomuseum", "museum"])
+                    tags=meta.get("tags", []))
             elif platform == "instagram":
                 link = publish.instagram_upload(out_path, meta["caption"])
             else:
