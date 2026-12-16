@@ -33,6 +33,7 @@ jobs:
       - run: python -m clipper.inventory "${{ inputs.campagne }}"
         env:
           BUDGET_MIN: "45"
+          PYTHONUNBUFFERED: "1"
       - uses: actions/cache/save@v4
         if: always()
         with:
