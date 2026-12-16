@@ -134,7 +134,7 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
     uses = state.setdefault("intents_scene_uses", {})
 
     # Eerste shot: het meest spectaculaire (pyro/podium), daarna afwisselen.
-    hero = [s for s in scenes if s.get("tag") in ("pyro", "stage")] or scenes
+    hero = [s for s in scenes if s.get("tag") == "pyro"] or scenes
     order = []
     last_file = None
     for n in range(len(pts) - 1):
