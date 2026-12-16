@@ -1,15 +1,24 @@
 {
   "paused": false,
   "timezone": "Europe/Amsterdam",
-  "slots": ["07:30", "19:00"],
-  "slot_window_minutes": { "before": 20, "after": 80 },
+  "slots": [
+    "07:30",
+    "19:00"
+  ],
+  "slot_window_minutes": {
+    "before": 20,
+    "after": 80
+  },
   "submit_within_hours": 3,
-  "platforms": ["youtube", "instagram"],
+  "platforms": [
+    "youtube",
+    "instagram"
+  ],
   "campaigns": [
     {
       "id": "moco",
       "name": "Moco Museum Amsterdam (winter)",
-      "enabled": true,
+      "enabled": false,
       "start": "2026-11-30",
       "end": "2026-12-31",
       "drive_folders": [
