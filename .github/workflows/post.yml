@@ -10,7 +10,7 @@ on:
       mode:
         description: "test = YouTube privé, instagram = één echte Reel, droog = alleen clips maken, live = echt posten"
         type: choice
-        options: [test, instagram, droog, live]
+        options: [test, instagram, droog, live, controle]
         default: test
 
 permissions:
@@ -56,6 +56,7 @@ jobs:
           case "${{ github.event_name }}/${{ inputs.mode }}" in
             schedule/*)     python -m clipper.main --scheduled ;;
             */droog)        python -m clipper.main --dry-run ;;
+            */controle)     python -c "from clipper.publish import _ig_route as r; import os; h,u,_=r(os.environ['IG_ACCESS_TOKEN']); print('Instagram OK:', h, u)" ;;
             */instagram)    python -m clipper.main --platforms instagram ;;
             */live)         python -m clipper.main ;;
             *)              python -m clipper.main --test ;;
