@@ -97,7 +97,7 @@ jobs:
           git config user.name "clip-automaat"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add state/state.json log/posts.csv
-          git diff --cached --quiet || (git commit -m "Logboek bijgewerkt" && git push)
+          git diff --cached --quiet || (git commit -m "Logboek bijgewerkt" && git pull --rebase origin main && git push)
 
       - name: Mail sturen om in te dienen
         if: always() && ((steps.run.outputs.posted != '' && steps.run.outputs.posted != '0') || (steps.run.outputs.failed != '' && steps.run.outputs.failed != '0'))

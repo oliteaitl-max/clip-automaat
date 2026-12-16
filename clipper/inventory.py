@@ -89,7 +89,8 @@ def main(camp_id):
     cfg = json.load(open(os.path.join(ROOT, "config.json"), encoding="utf-8"))
     camp = next(c for c in cfg["campaigns"] if c["id"] == camp_id)
     media_dir = os.path.join(ROOT, "media", camp_id)
-    download_dropbox(camp["dropbox"], media_dir)
+    if float(os.environ.get("BUDGET_MIN", "40")) > 0:
+        download_dropbox(camp["dropbox"], media_dir)
     inv_dir = os.path.join(ROOT, "inventory", camp_id)
     os.makedirs(inv_dir, exist_ok=True)
     listing = []

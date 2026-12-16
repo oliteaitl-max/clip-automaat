@@ -6,6 +6,9 @@ on:
       campagne:
         description: "Campagne-id uit config.json"
         default: intents
+      minuten:
+        description: "Minuten om nieuwe video's om te zetten (0 = alleen contactsheets)"
+        default: "45"
 
 permissions:
   contents: write
@@ -32,7 +35,7 @@ jobs:
           restore-keys: media-${{ inputs.campagne }}-v3-
       - run: python -m clipper.inventory "${{ inputs.campagne }}"
         env:
-          BUDGET_MIN: "45"
+          BUDGET_MIN: ${{ inputs.minuten }}
           PYTHONUNBUFFERED: "1"
       - uses: actions/cache/save@v4
         if: always()
@@ -44,4 +47,4 @@ jobs:
           git config user.name "clip-automaat"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add inventory
-          git diff --cached --quiet || (git commit -m "Inventaris bijgewerkt" && git push)
+          git diff --cached --quiet || (git commit -m "Inventaris bijgewerkt" && git pull --rebase origin main && git push)
