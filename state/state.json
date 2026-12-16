@@ -8,7 +8,7 @@
     "IMG_7557.MOV": 3,
     "IMG_4457.mov": 1,
     "IMG_9559.MOV": 1,
-    "IMG_3572.MOV": 3,
+    "IMG_3572.MOV": 4,
     "IMG_0431 2.MOV": 1,
     "IMG_0259.MOV": 1,
     "IMG_7563.MOV": 1,
@@ -48,10 +48,12 @@
     "Moco B-roll 032 Basquiat.MOV": 1,
     "IMG_5317.mov": 1,
     "IMG_4408.mov": 1,
-    "IMG_3590 2.MOV": 1,
+    "IMG_3590 2.MOV": 2,
     "IMG_9346 2.MOV": 1,
-    "Moco B-roll 029 Other.MOV": 1,
-    "IMG_0439 4.MOV": 1
+    "Moco B-roll 029 Other.MOV": 2,
+    "IMG_0439 4.MOV": 1,
+    "IMG_3580.MOV": 1,
+    "IMG_0440 2.MOV": 1
   },
   "hook_uses": {
     "Sla dit op voor je volgende dagje uit": 1,
@@ -64,6 +66,7 @@
     "Dit moet je een keer in het echt zien": 1,
     "Neem je date hier mee naartoe": 1,
     "POV: je vindt het meest fotogenieke museum van Amsterdam": 1,
-    "Het uitje voor als je vrienden alles al gezien hebben": 1
+    "Het uitje voor als je vrienden alles al gezien hebben": 1,
+    "Tip voor je volgende dagje Amsterdam": 1
   }
 }
