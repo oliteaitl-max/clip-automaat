@@ -96,9 +96,10 @@ def main(camp_id):
     for i, v in enumerate(videos(media_dir)):
         dur, audio = probe(v)
         rel = os.path.relpath(v, media_dir)
-        listing.append({"nr": i, "bestand": rel, "duur_s": round(dur, 1), "audio": audio})
-        if not os.path.exists(os.path.join(inv_dir, f"{i:02d}_01.jpg")):
-            sheet(v, os.path.join(inv_dir, f"{i:02d}.jpg"))
+        slug = "".join(ch if ch.isalnum() else "_" for ch in os.path.splitext(rel)[0])[-60:]
+        listing.append({"bestand": rel, "sheet": slug, "duur_s": round(dur, 1), "audio": audio})
+        if not os.path.exists(os.path.join(inv_dir, f"{slug}_01.jpg")):
+            sheet(v, os.path.join(inv_dir, f"{slug}.jpg"))
         print(f"{i:02d} {rel} {dur:.1f}s audio={audio}")
     with open(os.path.join(inv_dir, "lijst.json"), "w", encoding="utf-8") as fh:
         json.dump(listing, fh, indent=1, ensure_ascii=False)
