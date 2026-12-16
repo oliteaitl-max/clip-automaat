@@ -38,12 +38,12 @@ jobs:
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           pip install -q -r requirements.txt
 
-      - name: Beeldmateriaal uit cache
-        uses: actions/cache@v4
+      - name: Beeldmateriaal Intents uit cache
+        uses: actions/cache/restore@v4
         with:
-          path: media
-          key: media-${{ hashFiles('config.json') }}
-          restore-keys: media-
+          path: media/intents
+          key: media-intents-v3-latest
+          restore-keys: media-intents-v3-
 
       - name: Clips maken en posten
         id: run

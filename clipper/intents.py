@@ -53,8 +53,15 @@ CAPTION_LINES = [
 
 
 def download_media(cfg, media_dir):
-    from .inventory import download_dropbox
-    download_dropbox(cfg["dropbox"], media_dir)
+    """De omgezette beelden komen uit de cache van de inventaris-run.
+    Alleen als een vrijgegeven bestand ontbreekt, wordt de Dropbox opnieuw opgehaald."""
+    data = json.load(open(SCENES, encoding="utf-8"))
+    files = {s["file"] for s in data["scenes"]} | {a["file"] for a in data["audio"]}
+    missing = [f for f in files if not os.path.exists(os.path.join(media_dir, f))]
+    if missing:
+        print("Ontbrekende beelden, Dropbox ophalen:", missing)
+        from .inventory import download_dropbox
+        download_dropbox(cfg["dropbox"], media_dir)
 
 
 def _load_audio(path, start, dur, sr=22050):
