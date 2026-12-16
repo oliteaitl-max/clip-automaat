@@ -45,6 +45,13 @@ jobs:
           key: media-intents-v3-latest
           restore-keys: media-intents-v3-
 
+      - name: Beeldmateriaal SBMG uit cache
+        uses: actions/cache/restore@v4
+        with:
+          path: media/sbmg
+          key: media-sbmg-v3-latest
+          restore-keys: media-sbmg-v3-
+
       - name: Clips maken en posten
         id: run
         env:

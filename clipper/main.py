@@ -15,7 +15,7 @@ import random
 import sys
 from zoneinfo import ZoneInfo
 
-from . import intents, moco, publish
+from . import intents, moco, publish, sbmg
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(ROOT, "config.json")
@@ -24,7 +24,7 @@ LOG = os.path.join(ROOT, "log", "posts.csv")
 OUT = os.path.join(ROOT, "out")
 MEDIA = os.path.join(ROOT, "media")
 
-CAMPAIGNS = {"moco": moco, "intents": intents}
+CAMPAIGNS = {"moco": moco, "intents": intents, "sbmg": sbmg}
 
 
 def load(path):

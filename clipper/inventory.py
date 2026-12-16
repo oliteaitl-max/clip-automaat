@@ -67,6 +67,56 @@ def download_dropbox(url, media_dir):
         open(marker, "w").close()
 
 
+def _proxy(src, dst):
+    """Zet een video om naar een lichtere 1080p-versie (originele audio blijft)."""
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    part = dst + ".part.mp4"
+    subprocess.run([
+        "ffmpeg", "-loglevel", "error", "-y", "-i", src,
+        "-vf", "scale='if(gt(iw,ih),-2,1080)':'if(gt(iw,ih),1080,-2)',fps=30",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "-c:a", "aac", "-b:a", "192k", part], check=True)
+    os.replace(part, dst)
+
+
+def download_drive(folder_id, media_dir):
+    """Haal een openbare Google Drive-map op, bestand voor bestand, en zet video's om.
+    Bestanden die al zijn omgezet worden overgeslagen, dus nieuwe uploads komen er gewoon bij."""
+    import gdown
+    os.makedirs(media_dir, exist_ok=True)
+    deadline = time.time() + float(os.environ.get("BUDGET_MIN", "40")) * 60
+    files = gdown.download_folder(id=folder_id, skip_download=True, quiet=True) or []
+    tmp = os.path.join(os.path.dirname(media_dir), "tmp_drive")
+    for f in files:
+        name = f.path
+        if not name.lower().endswith(VIDEO_EXT):
+            continue
+        dst = os.path.join(media_dir, os.path.splitext(name)[0] + ".mp4")
+        if os.path.exists(dst):
+            continue
+        if time.time() > deadline:
+            print("Tijdslimiet bereikt; de volgende run gaat verder.")
+            break
+        src = os.path.join(tmp, os.path.basename(name))
+        os.makedirs(tmp, exist_ok=True)
+        try:
+            gdown.download(id=f.id, output=src, quiet=True)
+            _proxy(src, dst)
+            print(f"Omgezet: {name}")
+        except Exception as e:
+            print(f"Overgeslagen ({e}): {name}")
+        finally:
+            if os.path.exists(src):
+                os.remove(src)
+
+
+def download_source(camp, media_dir):
+    if camp.get("drive_folder"):
+        download_drive(camp["drive_folder"], media_dir)
+    elif camp.get("dropbox"):
+        download_dropbox(camp["dropbox"], media_dir)
+
+
 def videos(media_dir):
     out = []
     for dp, _, files in os.walk(media_dir):
@@ -90,7 +140,7 @@ def main(camp_id):
     camp = next(c for c in cfg["campaigns"] if c["id"] == camp_id)
     media_dir = os.path.join(ROOT, "media", camp_id)
     if float(os.environ.get("BUDGET_MIN", "40")) > 0:
-        download_dropbox(camp["dropbox"], media_dir)
+        download_source(camp, media_dir)
     inv_dir = os.path.join(ROOT, "inventory", camp_id)
     os.makedirs(inv_dir, exist_ok=True)
     listing = []
