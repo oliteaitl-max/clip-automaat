@@ -71,7 +71,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Clips archiveren in een release (blijft bewaard)
-        if: steps.run.outputs.posted != '' && steps.run.outputs.posted != '0'
+        if: always() && steps.run.outputs.posted != '' && steps.run.outputs.posted != '0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -99,7 +99,7 @@ jobs:
           git diff --cached --quiet || (git commit -m "Logboek bijgewerkt" && git push)
 
       - name: Mail sturen om in te dienen
-        if: (steps.run.outputs.posted != '' && steps.run.outputs.posted != '0') || steps.run.outputs.failed != '0'
+        if: always() && ((steps.run.outputs.posted != '' && steps.run.outputs.posted != '0') || (steps.run.outputs.failed != '' && steps.run.outputs.failed != '0'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

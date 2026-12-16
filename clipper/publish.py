@@ -63,20 +63,44 @@ def youtube_upload(path, title, description, privacy="public", tags=None):
 
 
 # -------------------------------------------------------------- Instagram
-def _ig(method, path, **kw):
-    url = f"{IG_HOST}/{IG_VERSION}/{path}"
+# Twee routes worden ondersteund:
+#  - Instagram Login: token van graph.instagram.com (verloopt na 60 dagen, wordt verlengd).
+#  - Facebook Login: token van een Facebook-pagina die aan Instagram gekoppeld is
+#    (een paginatoken die uit een langlopende gebruikerstoken komt, verloopt niet).
+FB_HOST = "https://graph.facebook.com"
+
+
+def _call(host, method, path, **kw):
+    url = f"{host}/{IG_VERSION}/{path}"
     r = requests.request(method, url, timeout=120, **kw)
     if r.status_code >= 400:
         raise RuntimeError(f"Instagram {method} {path}: {r.status_code} {r.text[:500]}")
     return r.json()
 
 
-def instagram_upload(path, caption):
-    token = os.environ["IG_ACCESS_TOKEN"]
-    me = _ig("GET", "me", params={"fields": "user_id,username", "access_token": token})
-    user_id = me["user_id"]
+def _ig_route(token):
+    """Geeft (host, instagram_user_id, token) terug, afhankelijk van het soort token."""
+    try:
+        me = _call(IG_HOST, "GET", "me", params={"fields": "user_id", "access_token": token})
+        return IG_HOST, me["user_id"], token
+    except RuntimeError:
+        pass
+    # Facebook-route: paginatoken of gebruikerstoken.
+    me = _call(FB_HOST, "GET", "me", params={
+        "fields": "instagram_business_account", "access_token": token})
+    if me.get("instagram_business_account"):
+        return FB_HOST, me["instagram_business_account"]["id"], token
+    pages = _call(FB_HOST, "GET", "me/accounts", params={
+        "fields": "access_token,instagram_business_account", "access_token": token})
+    for page in pages.get("data", []):
+        if page.get("instagram_business_account"):
+            return FB_HOST, page["instagram_business_account"]["id"], page["access_token"]
+    raise RuntimeError("Geen Instagram-account gevonden dat aan een Facebook-pagina gekoppeld is")
 
-    container = _ig("POST", f"{user_id}/media", data={
+
+def instagram_upload(path, caption):
+    host, user_id, token = _ig_route(os.environ["IG_ACCESS_TOKEN"])
+    container = _call(host, "POST", f"{user_id}/media", data={
         "media_type": "REELS",
         "upload_type": "resumable",
         "caption": caption,
@@ -98,7 +122,7 @@ def instagram_upload(path, caption):
         raise RuntimeError(f"Instagram upload: {r.status_code} {r.text[:500]}")
 
     for _ in range(60):  # max ~10 minuten wachten op verwerking
-        st = _ig("GET", cid, params={"fields": "status_code,status", "access_token": token})
+        st = _call(host, "GET", cid, params={"fields": "status_code,status", "access_token": token})
         code = st.get("status_code")
         if code == "FINISHED":
             break
@@ -108,17 +132,24 @@ def instagram_upload(path, caption):
     else:
         raise RuntimeError("Instagram verwerking duurde te lang")
 
-    pub = _ig("POST", f"{user_id}/media_publish",
-              data={"creation_id": cid, "access_token": token})
-    info = _ig("GET", pub["id"], params={"fields": "permalink", "access_token": token})
+    pub = _call(host, "POST", f"{user_id}/media_publish",
+                data={"creation_id": cid, "access_token": token})
+    info = _call(host, "GET", pub["id"], params={"fields": "permalink", "access_token": token})
     return info.get("permalink") or f"instagram media {pub['id']}"
 
 
 def instagram_refresh_token():
-    """Verlengt de Instagram-token met 60 dagen. Geeft de nieuwe token terug."""
+    """Geeft een nieuwe token terug om op te slaan, of None als er niets hoeft.
+
+    Instagram Login: verlengt de token met 60 dagen.
+    Facebook Login: zet een gebruikerstoken om naar een paginatoken die niet verloopt.
+    """
+    token = os.environ["IG_ACCESS_TOKEN"]
     r = requests.get(f"{IG_HOST}/refresh_access_token", timeout=60, params={
-        "grant_type": "ig_refresh_token",
-        "access_token": os.environ["IG_ACCESS_TOKEN"],
-    })
-    r.raise_for_status()
-    return r.json()["access_token"]
+        "grant_type": "ig_refresh_token", "access_token": token})
+    if r.ok:
+        return r.json()["access_token"]
+    host, _, page_token = _ig_route(token)
+    if host == FB_HOST and page_token != token:
+        return page_token
+    return None

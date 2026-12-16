@@ -107,6 +107,18 @@ def main():
     platforms = args.platforms.split(",") if args.platforms else list(cfg["platforms"])
     if args.test and not args.platforms:
         platforms = ["youtube"]
+    needed = {"youtube": ["YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"],
+              "instagram": ["IG_ACCESS_TOKEN"]}
+    if not args.dry_run:
+        missing = [p for p in platforms if not all(os.environ.get(k) for k in needed.get(p, []))]
+        for p in missing:
+            print(f"{p} overgeslagen: de sleutels staan nog niet in GitHub.")
+        platforms = [p for p in platforms if p not in missing]
+        if not platforms:
+            print("Nog geen enkel platform gekoppeld, er wordt niets gepost.")
+            write_output("posted", "0")
+            write_output("failed", "0")
+            return 0
 
     os.makedirs(OUT, exist_ok=True)
     rng = random.Random()
