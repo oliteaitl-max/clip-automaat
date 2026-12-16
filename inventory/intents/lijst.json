@@ -1,8 +1,74 @@
 [
  {
+  "bestand": "03 - Camping Recap (16x9) (v1).mp4",
+  "sheet": "03___Camping_Recap__16x9___v1_",
+  "duur_s": 22.7,
+  "audio": true
+ },
+ {
+  "bestand": "04 - Dynamite outdoor Recap (16x9) (v1).mp4",
+  "sheet": "04___Dynamite_outdoor_Recap__16x9___v1_",
+  "duur_s": 19.8,
+  "audio": true
+ },
+ {
+  "bestand": "08 - Indoor Mainstage (Radical x Regain) (16x9) (v1).mp4",
+  "sheet": "08___Indoor_Mainstage__Radical_x_Regain___16x9___v1_",
+  "duur_s": 21.7,
+  "audio": true
+ },
+ {
+  "bestand": "10 - Zaterdag Dayrecap (16x9) (v1).mp4",
+  "sheet": "10___Zaterdag_Dayrecap__16x9___v1_",
+  "duur_s": 37.5,
+  "audio": true
+ },
+ {
+  "bestand": "11 - Weekend Recap (16x9) (v1).mp4",
+  "sheet": "11___Weekend_Recap__16x9___v1_",
+  "duur_s": 78.1,
+  "audio": true
+ },
+ {
+  "bestand": "12 - Intents City Recap (16x9) (v2).mp4",
+  "sheet": "12___Intents_City_Recap__16x9___v2_",
+  "duur_s": 63.1,
+  "audio": true
+ },
+ {
+  "bestand": "Dynamite - Lekkerfaces vs Satirized - Opening.mp4",
+  "sheet": "Dynamite___Lekkerfaces_vs_Satirized___Opening",
+  "duur_s": 11.0,
+  "audio": true
+ },
+ {
   "bestand": "IF26_ENDSHOW_SAT_FINAL.mp4",
   "sheet": "IF26_ENDSHOW_SAT_FINAL",
   "duur_s": 1110.1,
+  "audio": true
+ },
+ {
+  "bestand": "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4",
+  "sheet": "INTENTS_FESTIVAL_2026_AFTERMOVIE_FINAL",
+  "duur_s": 489.5,
+  "audio": true
+ },
+ {
+  "bestand": "UGC1_ALGEMEEN_DancefloorTherapy.mp4",
+  "sheet": "UGC1_ALGEMEEN_DancefloorTherapy",
+  "duur_s": 18.3,
+  "audio": true
+ },
+ {
+  "bestand": "UGC2_DYNAMITEOUTDOOR_FunkFaker.mp4",
+  "sheet": "UGC2_DYNAMITEOUTDOOR_FunkFaker",
+  "duur_s": 12.8,
+  "audio": true
+ },
+ {
+  "bestand": "UGC3_FANATICZ_Underground.mp4",
+  "sheet": "UGC3_FANATICZ_Underground",
+  "duur_s": 21.9,
   "audio": true
  }
 ]
