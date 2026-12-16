@@ -86,10 +86,13 @@ def _ig_route(token):
     except RuntimeError:
         pass
     # Facebook-route: paginatoken of gebruikerstoken.
-    me = _call(FB_HOST, "GET", "me", params={
-        "fields": "instagram_business_account", "access_token": token})
-    if me.get("instagram_business_account"):
-        return FB_HOST, me["instagram_business_account"]["id"], token
+    try:  # paginatoken: "me" is dan de pagina zelf
+        me = _call(FB_HOST, "GET", "me", params={
+            "fields": "instagram_business_account", "access_token": token})
+        if me.get("instagram_business_account"):
+            return FB_HOST, me["instagram_business_account"]["id"], token
+    except RuntimeError:
+        pass  # gebruikerstoken: dat veld bestaat niet, dus via de pagina's
     pages = _call(FB_HOST, "GET", "me/accounts", params={
         "fields": "access_token,instagram_business_account", "access_token": token})
     for page in pages.get("data", []):
