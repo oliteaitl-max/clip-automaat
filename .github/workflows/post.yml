@@ -2,10 +2,9 @@ name: Clips posten
 
 on:
   schedule:
-    # GitHub rekent in UTC. Beide tijden staan erin voor winter- en zomertijd;
-    # het script post alleen als het in Nederland rond 7:30 of 19:00 is.
-    - cron: "30 5,6 * * *"
-    - cron: "0 17,18 * * *"
+    # GitHub rekent in UTC. Elke tijd staat er twee keer in (winter- en zomertijd);
+    # het script post alleen als het in Nederland rond 7:30, 12:30 of 19:30 is.
+    - cron: "30 5,6,10,11,17,18 * * *"
   workflow_dispatch:
     inputs:
       mode:

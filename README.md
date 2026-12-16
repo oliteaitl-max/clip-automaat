@@ -1,6 +1,6 @@
 # clip-automaat
 
-Maakt elke dag om 7:30 en 19:00 (Nederlandse tijd) clips voor Clip Army-campagnes
+Maakt elke dag om 7:30, 12:30 en 19:30 (Nederlandse tijd) clips voor Clip Army-campagnes
 en post ze op YouTube Shorts en Instagram Reels via de officiële API's.
 
 ## Hoe het werkt

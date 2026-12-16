@@ -3,7 +3,8 @@
   "timezone": "Europe/Amsterdam",
   "slots": [
     "07:30",
-    "19:00"
+    "12:30",
+    "19:30"
   ],
   "slot_window_minutes": {
     "before": 20,
