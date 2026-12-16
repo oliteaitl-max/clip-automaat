@@ -14,13 +14,13 @@
     "IMG_7563.MOV": 1,
     "Moco B-roll 028 Other.MOV": 1,
     "IMG_0515.MOV": 1,
-    "Moco B-roll 043 Dreams.MOV": 1,
+    "Moco B-roll 043 Dreams.MOV": 2,
     "IMG_9558.MOV": 2,
     "IMG_7575.MOV": 1,
     "IMG_1508.MOV": 1,
     "IMG_5953.MOV": 1,
     "IMG_3584 2.MOV": 1,
-    "IMG_9557.MOV": 1,
+    "IMG_9557.MOV": 2,
     "IMG_3598.MOV": 1,
     "IMG_0394.MOV": 1,
     "IMG_3591 2.MOV": 1,
@@ -42,7 +42,10 @@
     "IMG_7580.MOV": 1,
     "Moco B-roll 041 Dreams.MOV": 1,
     "IMG_7562.MOV": 1,
-    "Moco B-roll 016 The Weeknd Statue.MOV": 1
+    "Moco B-roll 016 The Weeknd Statue.MOV": 1,
+    "IMG_0410 2.MOV": 1,
+    "IMG_3596.MOV": 1,
+    "Moco B-roll 032 Basquiat.MOV": 1
   },
   "hook_uses": {
     "Sla dit op voor je volgende dagje uit": 1,
@@ -52,6 +55,7 @@
     "Nog geen plan voor de feestdagen?": 1,
     "Kerstvakantie in Amsterdam? Hier heen": 1,
     "Dit museum voelt niet als een museum": 1,
-    "Dit moet je een keer in het echt zien": 1
+    "Dit moet je een keer in het echt zien": 1,
+    "Neem je date hier mee naartoe": 1
   }
 }
