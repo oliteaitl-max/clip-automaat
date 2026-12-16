@@ -13,7 +13,7 @@ permissions:
 jobs:
   inventory:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Schijfruimte vrijmaken
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
@@ -25,12 +25,21 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           pip install -q -r requirements.txt
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: media/${{ inputs.campagne }}
-          key: media-${{ inputs.campagne }}-v2
+          key: media-${{ inputs.campagne }}-v3-${{ github.run_id }}
+          restore-keys: media-${{ inputs.campagne }}-v3-
       - run: python -m clipper.inventory "${{ inputs.campagne }}"
-      - run: |
+        env:
+          BUDGET_MIN: "45"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: media/${{ inputs.campagne }}
+          key: media-${{ inputs.campagne }}-v3-${{ github.run_id }}
+      - if: always()
+        run: |
           git config user.name "clip-automaat"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add inventory

@@ -6,6 +6,7 @@ kunnen worden (bijvoorbeeld op alcohol in beeld) voordat ze gebruikt worden.
 """
 import json
 import os
+import time
 import subprocess
 import sys
 import zipfile
@@ -35,24 +36,35 @@ def download_dropbox(url, media_dir):
                 fh.write(chunk)
     print(f"Zip gedownload: {os.path.getsize(zpath) / 1e9:.1f} GB")
     tmp = os.path.join(os.path.dirname(media_dir), "tmp_extract")
+    deadline = time.time() + float(os.environ.get("BUDGET_MIN", "40")) * 60
+    complete = True
     with zipfile.ZipFile(zpath) as z:
         for info in z.infolist():
             name = info.filename
             base = os.path.basename(name)
             if info.is_dir() or base.startswith("._") or not name.lower().endswith(VIDEO_EXT):
                 continue
-            src = z.extract(info, tmp)
             dst = os.path.join(media_dir, os.path.splitext(name)[0] + ".mp4")
+            if os.path.exists(dst):
+                continue
+            if time.time() > deadline:
+                complete = False
+                print("Tijdslimiet bereikt; de volgende run gaat verder.")
+                break
+            src = z.extract(info, tmp)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
+            part = dst + ".part.mp4"
             subprocess.run([
                 "ffmpeg", "-loglevel", "error", "-y", "-i", src,
                 "-vf", "scale='if(gt(iw,ih),-2,1080)':'if(gt(iw,ih),1080,-2)',fps=30",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                "-c:a", "aac", "-b:a", "192k", dst], check=True)
+                "-c:a", "aac", "-b:a", "192k", part], check=True)
+            os.replace(part, dst)
             os.remove(src)
             print(f"Omgezet: {name}")
     os.remove(zpath)
-    open(marker, "w").close()
+    if complete:
+        open(marker, "w").close()
 
 
 def videos(media_dir):
@@ -85,7 +97,8 @@ def main(camp_id):
         dur, audio = probe(v)
         rel = os.path.relpath(v, media_dir)
         listing.append({"nr": i, "bestand": rel, "duur_s": round(dur, 1), "audio": audio})
-        sheet(v, os.path.join(inv_dir, f"{i:02d}.jpg"))
+        if not os.path.exists(os.path.join(inv_dir, f"{i:02d}_01.jpg")):
+            sheet(v, os.path.join(inv_dir, f"{i:02d}.jpg"))
         print(f"{i:02d} {rel} {dur:.1f}s audio={audio}")
     with open(os.path.join(inv_dir, "lijst.json"), "w", encoding="utf-8") as fh:
         json.dump(listing, fh, indent=1, ensure_ascii=False)
