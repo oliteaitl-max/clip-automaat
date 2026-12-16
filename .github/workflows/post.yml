@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "test = YouTube privé, droog = alleen clips maken, live = echt posten"
+        description: "test = YouTube privé, instagram = één echte Reel, droog = alleen clips maken, live = echt posten"
         type: choice
-        options: [test, droog, live]
+        options: [test, instagram, droog, live]
         default: test
 
 permissions:
@@ -57,6 +57,7 @@ jobs:
           case "${{ github.event_name }}/${{ inputs.mode }}" in
             schedule/*)     python -m clipper.main --scheduled ;;
             */droog)        python -m clipper.main --dry-run ;;
+            */instagram)    python -m clipper.main --platforms instagram ;;
             */live)         python -m clipper.main ;;
             *)              python -m clipper.main --test ;;
           esac
