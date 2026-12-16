@@ -26,6 +26,13 @@
         "1sTBke8crC8zrs6SW92q3MJ06jJaQ2a5Z",
         "1Znv03c0H5-y76TOH15kBAZn0Tm7WRbfa"
       ]
+    },
+    {
+      "id": "intents",
+      "name": "Intents Festival 2026",
+      "enabled": false,
+      "start": "2026-12-15",
+      "dropbox": "https://www.dropbox.com/scl/fo/tx4o713oook52ylfm4mtv/AKqF3p3M8sIV7kzySl8fIWw?rlkey=ldtdpnezzg09cy22ev2erfd5k&dl=0"
     }
   ]
 }
