@@ -20,19 +20,37 @@ STEP = 3  # seconden tussen beelden op de contactsheet
 
 
 def download_dropbox(url, media_dir):
+    """Download de Dropbox-map als zip en zet elke video om naar een lichtere
+    1080p-versie, bestand voor bestand, zodat de schijf van de runner niet volloopt."""
     os.makedirs(media_dir, exist_ok=True)
     marker = os.path.join(media_dir, ".done")
     if os.path.exists(marker):
         return
     url = url.replace("dl=0", "dl=1")
-    zpath = os.path.join(media_dir, "bron.zip")
+    zpath = os.path.join(os.path.dirname(media_dir), "bron.zip")
     with requests.get(url, stream=True, timeout=600) as r:
         r.raise_for_status()
         with open(zpath, "wb") as fh:
             for chunk in r.iter_content(1 << 20):
                 fh.write(chunk)
+    print(f"Zip gedownload: {os.path.getsize(zpath) / 1e9:.1f} GB")
+    tmp = os.path.join(os.path.dirname(media_dir), "tmp_extract")
     with zipfile.ZipFile(zpath) as z:
-        z.extractall(media_dir)
+        for info in z.infolist():
+            name = info.filename
+            base = os.path.basename(name)
+            if info.is_dir() or base.startswith("._") or not name.lower().endswith(VIDEO_EXT):
+                continue
+            src = z.extract(info, tmp)
+            dst = os.path.join(media_dir, os.path.splitext(name)[0] + ".mp4")
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            subprocess.run([
+                "ffmpeg", "-loglevel", "error", "-y", "-i", src,
+                "-vf", "scale='if(gt(iw,ih),-2,1080)':'if(gt(iw,ih),1080,-2)',fps=30",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                "-c:a", "aac", "-b:a", "192k", dst], check=True)
+            os.remove(src)
+            print(f"Omgezet: {name}")
     os.remove(zpath)
     open(marker, "w").close()
 
