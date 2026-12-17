@@ -1,0 +1,77 @@
+name: Clips voor morgen klaarzetten
+
+on:
+  schedule:
+    - cron: "50 20 * * *"   # elke avond rond 21:50, na de laatste post
+  workflow_dispatch:
+    inputs:
+      datum:
+        description: "Datum JJJJ-MM-DD (leeg = morgen)"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: clips-klaarzetten
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: media/intents
+          key: media-intents-v3-latest
+          restore-keys: media-intents-v3-
+      - uses: actions/cache/restore@v4
+        with:
+          path: media/sbmg
+          key: media-sbmg-v3-latest
+          restore-keys: media-sbmg-v3-
+      - name: Datum bepalen
+        id: d
+        run: |
+          d="${{ inputs.datum }}"; [ -z "$d" ] && d=$(TZ=Europe/Amsterdam date -d tomorrow +%Y-%m-%d)
+          echo "datum=$d" >> "$GITHUB_OUTPUT"
+      - name: Bestaande wachtrij ophalen (niet dubbel maken)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "wachtrij-${{ steps.d.outputs.datum }}" -D queue || true
+      - name: Clips maken
+        run: python -m clipper.main --prepare "${{ steps.d.outputs.datum }}"
+        env:
+          PYTHONUNBUFFERED: "1"
+      - name: Wachtrij opslaan
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="wachtrij-${{ steps.d.outputs.datum }}"
+          ls queue/*.mp4 >/dev/null 2>&1 || exit 0
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --notes "Clips klaargezet voor ${{ steps.d.outputs.datum }}" --prerelease
+          gh release upload "$tag" queue/* --clobber
+      - name: Voorbeeldbeelden en status opslaan
+        if: always()
+        run: |
+          mkdir -p "preview/wachtrij/${{ steps.d.outputs.datum }}"
+          for f in queue/*.mp4; do
+            [ -e "$f" ] || continue
+            b=$(basename "$f" .mp4)
+            ffmpeg -loglevel error -y -ss 1.5 -i "$f" -frames:v 1 -vf scale=360:-2 "preview/wachtrij/${{ steps.d.outputs.datum }}/${b}_1.jpg"
+            ffmpeg -loglevel error -y -ss 14 -i "$f" -frames:v 1 -vf scale=360:-2 "preview/wachtrij/${{ steps.d.outputs.datum }}/${b}_2.jpg"
+          done
+          git config user.name "clip-automaat"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add preview state
+          git diff --cached --quiet || (git commit -m "Clips klaargezet voor ${{ steps.d.outputs.datum }}" && git pull --rebase origin main && git push)

@@ -80,6 +80,12 @@ jobs:
           key: media-sbmg-v3-latest
           restore-keys: media-sbmg-v3-
 
+      - name: Klaargezette clips van vandaag ophalen
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "wachtrij-$(TZ=Europe/Amsterdam date +%Y-%m-%d)" -D queue || echo "Geen klaargezette clips, er wordt live gemaakt."
+
       - name: Clips maken en posten
         id: run
         env:

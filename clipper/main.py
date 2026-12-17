@@ -12,6 +12,7 @@ import datetime as dt
 import json
 import os
 import random
+import shutil
 import sys
 from zoneinfo import ZoneInfo
 
@@ -64,6 +65,42 @@ def active_campaigns(cfg, today):
     return out
 
 
+QUEUE = os.path.join(ROOT, "queue")
+
+
+def _queued(camp_id, slot_key, platform):
+    """Pad van een vooraf gemaakte clip voor dit tijdslot, als die er is."""
+    if not slot_key:
+        return None
+    hhmm = slot_key.split()[-1].replace(":", "")
+    path = os.path.join(QUEUE, f"{camp_id}-{hhmm}-{platform}.mp4")
+    return path if os.path.exists(path) and os.path.exists(path[:-4] + ".json") else None
+
+
+def prepare(day):
+    """Maak alle clips voor een dag vooraf (per campagne, tijdslot en platform)."""
+    cfg = load(CONFIG)
+    state = load(STATE)
+    rng = random.Random()
+    os.makedirs(QUEUE, exist_ok=True)
+    made = 0
+    for camp in active_campaigns(cfg, day):
+        mod = CAMPAIGNS[camp["id"]]
+        media_dir = os.path.join(MEDIA, camp["id"])
+        mod.download_media(camp, media_dir)
+        for s in camp.get("slots") or cfg["slots"]:
+            for platform in cfg["platforms"]:
+                base = os.path.join(QUEUE, f"{camp['id']}-{s.replace(':', '')}-{platform}")
+                if os.path.exists(base + ".mp4"):
+                    continue
+                meta = mod.make_clip(camp, media_dir, base + ".mp4", state, rng, day.month)
+                json.dump(meta, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False)
+                made += 1
+                print(f"Klaargezet: {base}.mp4 ({meta['duration']} s, hook: {meta['hook']})")
+                save(STATE, state)
+    print(f"{made} clips klaargezet voor {day}")
+
+
 def write_output(key, value):
     path = os.environ.get("GITHUB_OUTPUT")
     if path:
@@ -78,7 +115,11 @@ def main():
     ap.add_argument("--test", action="store_true")
     ap.add_argument("--platforms", default=None)
     ap.add_argument("--campaign", default=None)
+    ap.add_argument("--prepare", default=None, help="datum JJJJ-MM-DD: clips vooraf maken")
     args = ap.parse_args()
+    if args.prepare:
+        prepare(dt.date.fromisoformat(args.prepare))
+        return 0
 
     cfg = load(CONFIG)
     state = load(STATE)
@@ -140,10 +181,16 @@ def main():
     for camp, platform in [(c, p) for c in campaigns for p in platforms]:
         mod = CAMPAIGNS[camp["id"]]
         media_dir = os.path.join(MEDIA, camp["id"])
-        mod.download_media(camp, media_dir)
         out_path = os.path.join(OUT, f"{stamp}-{camp['id']}-{platform}.mp4")
-        meta = mod.make_clip(camp, media_dir, out_path, state, rng, now.month)
-        print(f"Clip gemaakt: {out_path} ({meta['duration']} s, hook: {meta['hook']})")
+        queued = _queued(camp["id"], slot_of.get(camp["id"]), platform)
+        if queued:
+            shutil.copy(queued, out_path)
+            meta = json.load(open(queued[:-4] + ".json", encoding="utf-8"))
+            print(f"Klaargezette clip gebruikt: {queued} (hook: {meta['hook']})")
+        else:
+            mod.download_media(camp, media_dir)
+            meta = mod.make_clip(camp, media_dir, out_path, state, rng, now.month)
+            print(f"Clip gemaakt: {out_path} ({meta['duration']} s, hook: {meta['hook']})")
         if args.dry_run:
             results.append((camp, platform, "(niet gepost, test zonder posten)", out_path))
             continue
