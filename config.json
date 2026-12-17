@@ -7,7 +7,7 @@
     "19:30"
   ],
   "slot_window_minutes": {
-    "before": 20,
+    "before": 25,
     "after": 80
   },
   "submit_within_hours": 3,

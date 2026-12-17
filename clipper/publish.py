@@ -101,7 +101,19 @@ def _ig_route(token):
     raise RuntimeError("Geen Instagram-account gevonden dat aan een Facebook-pagina gekoppeld is")
 
 
-def instagram_upload(path, caption):
+def instagram_upload(path, caption, attempts=3):
+    """Meta geeft soms een tijdelijke 'ProcessingFailedError'; dan opnieuw met een nieuwe container."""
+    for n in range(1, attempts + 1):
+        try:
+            return _instagram_upload_once(path, caption)
+        except Exception as e:
+            if n == attempts:
+                raise
+            print(f"Instagram poging {n} mislukt ({e}); over {60 * n} s opnieuw.")
+            time.sleep(60 * n)
+
+
+def _instagram_upload_once(path, caption):
     host, user_id, token = _ig_route(os.environ["IG_ACCESS_TOKEN"])
     container = _call(host, "POST", f"{user_id}/media", data={
         "media_type": "REELS",
@@ -120,6 +132,7 @@ def instagram_upload(path, caption):
             "Authorization": f"OAuth {token}",
             "offset": "0",
             "file_size": str(size),
+            "Content-Type": "application/octet-stream",
         })
     if r.status_code >= 400:
         raise RuntimeError(f"Instagram upload: {r.status_code} {r.text[:500]}")
