@@ -6,6 +6,7 @@ log/posts.csv krijgt de regels van beide kanten. Andere paden: deze run wint.
 Alleen standaard-Python.
 """
 import json
+import os
 import subprocess
 import sys
 
@@ -53,7 +54,9 @@ def main():
                 rows = list(dict.fromkeys(theirs + mine))
                 open(p, "w", encoding="utf-8").write("\n".join(rows) + "\n")
         git("reset", "-q", "--soft", "origin/main")
-        git("add", "-A", "--", *paths)
+        present = [p for p in paths if os.path.exists(p)]
+        if present:
+            git("add", "-A", "--", *present)
         if git("diff", "--cached", "--quiet", check=False) == 0:
             print("Niets op te slaan.")
             return
