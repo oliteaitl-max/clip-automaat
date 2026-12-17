@@ -60,6 +60,30 @@ def download_media(cfg, media_dir):
         download_source(cfg, media_dir)
 
 
+SONG_HOOKS = [
+    "{t} live in een uitverkochte Ziggo Dome",
+    "Zo klonk {t} in de Ziggo Dome",
+    "De hele Ziggo Dome op {t}",
+    "Als je {t} hier niet live hebt gehoord...",
+]
+GUEST_HOOKS = [
+    "{g} komt als verrassing op in de Ziggo Dome",
+    "Niemand had {g} verwacht",
+]
+
+
+def _pick_hook(state, rng, scene):
+    pool = list(HOOKS)
+    if scene.get("guest"):
+        pool += [h.format(g=scene["guest"]) for h in GUEST_HOOKS] * 2
+    elif scene.get("title"):
+        pool += [h.format(t=scene["title"]) for h in SONG_HOOKS] * 2
+    hooks = state.setdefault("sbmg_hook_uses", {})
+    hook = sorted(pool, key=lambda h: (hooks.get(h, 0), rng.random()))[0]
+    hooks[hook] = hooks.get(hook, 0) + 1
+    return hook
+
+
 def make_clip(cfg, media_dir, out_path, state, rng, month):
     data = json.load(open(SCENES, encoding="utf-8"))
     scenes = [s for s in data["scenes"] if s.get("ok", True)
@@ -67,36 +91,61 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
     if not scenes:
         raise RuntimeError("Nog geen vrijgegeven SBMG-momenten")
     uses = state.setdefault("sbmg_scene_uses", {})
-    scene = sorted(scenes, key=lambda s: (uses.get(s["id"], 0), rng.random()))[0]
-    uses[scene["id"]] = uses.get(scene["id"], 0) + 1
+    order = sorted(scenes, key=lambda s: (uses.get(s["id"], 0), -(s["end"] - s["start"]),
+                                          rng.random()))
+    # Eén lang moment, of een compilatie van korte momenten (elk met eigen live-geluid).
+    target = rng.uniform(30, 45)
+    picks, total, files = [], 0.0, set()
+    for sc in order:
+        if sc["file"] in files:
+            continue
+        span = sc["end"] - sc["start"]
+        take = min(span, target - total)
+        if take < 6 and picks:
+            continue
+        start = sc["start"] + rng.uniform(0, max(0.0, span - take)) if not picks else sc["start"]
+        if not picks and span > take:
+            # bij het eerste moment liever het einde (daar zit meestal de climax)
+            start = sc["end"] - take
+        picks.append((sc, start, take))
+        files.add(sc["file"])
+        total += take
+        if total >= 25 or len(picks) == 3:
+            break
+    for sc, _, _ in picks:
+        uses[sc["id"]] = uses.get(sc["id"], 0) + 1
+    length = total
+    hook = _pick_hook(state, rng, picks[0][0])
 
-    span = scene["end"] - scene["start"]
-    length = min(span, rng.uniform(32, 45))
-    start = scene["start"] + rng.uniform(0, max(0.0, span - length))
-    src = os.path.join(media_dir, scene["file"])
-    dur, _ = render.probe(src)
-    length = min(length, dur - start)
-
-    hooks = state.setdefault("sbmg_hook_uses", {})
-    hook = sorted(HOOKS, key=lambda h: (hooks.get(h, 0), rng.random()))[0]
-    hooks[hook] = hooks.get(hook, 0) + 1
-
-    # Liggend beeld: midden uitsnijden naar 9:16 met een lichte zoom; staand: vullen.
     fit = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
            f"fps={FPS},setsar=1,format=yuv420p")
     with tempfile.TemporaryDirectory() as tmp:
+        parts = []
+        for n, (sc, start, take) in enumerate(picks):
+            part = os.path.join(tmp, f"p{n}.mp4")
+            subprocess.run([
+                "ffmpeg", "-loglevel", "error", "-y", "-ss", f"{start:.3f}",
+                "-i", os.path.join(media_dir, sc["file"]), "-t", f"{take:.3f}",
+                "-vf", fit, "-af", "aresample=48000,afade=t=in:d=0.15,"
+                                   f"afade=t=out:st={max(0, take - 0.25):.2f}:d=0.25",
+                "-ac", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                "-c:a", "aac", "-b:a", "192k", part], check=True)
+            parts.append(part)
         texts = render._drawtext_lines(hook, tmp, "hook", int(H * 0.14), 76,
                                        enable="lt(t,3.5)", wrap=20)
         texts += render._drawtext_lines("SBMG IN ZIGGO DOME", tmp, "end", int(H * 0.80), 64,
                                         enable=f"gte(t,{length - 2.5:.2f})", wrap=30)
-        vf = fit + "," + ",".join(texts)
+        ins = sum([["-i", p] for p in parts], [])
+        cat = "".join(f"[{k}:v][{k}:a]" for k in range(len(parts)))
         subprocess.run([
-            "ffmpeg", "-loglevel", "error", "-y", "-ss", f"{start:.3f}", "-i", src,
-            "-t", f"{length:.3f}", "-vf", vf,
-            "-af", f"afade=t=in:d=0.3,afade=t=out:st={length - 0.8:.2f}:d=0.8,"
-                   "loudnorm=I=-12:TP=-1.0:LRA=9",
-            "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-maxrate", "12M", "-bufsize", "24M", "-profile:v", "high", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", out_path], check=True)
+            "ffmpeg", "-loglevel", "error", "-y", *ins, "-filter_complex",
+            f"{cat}concat=n={len(parts)}:v=1:a=1[cv][ca];[cv]{','.join(texts)}[v];"
+            f"[ca]afade=t=out:st={length - 0.8:.2f}:d=0.8,loudnorm=I=-12:TP=-1.0:LRA=9[a]",
+            "-map", "[v]", "-map", "[a]",
+            "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-maxrate", "12M",
+            "-bufsize", "24M", "-profile:v", "high", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart",
+            out_path], check=True)
 
     caption = "\n".join([
         rng.choice(CAPTION_LINES), "",
