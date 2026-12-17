@@ -1,0 +1,19 @@
+name: Telegram koppelen
+
+on:
+  workflow_dispatch:
+
+jobs:
+  koppel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chat-id opzoeken en opslaan, testbericht sturen
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          id=$(python3 -m clipper.notify chatid)
+          if [ -z "$id" ]; then echo "Geen bericht gevonden. Stuur eerst /start naar je bot en probeer opnieuw."; exit 1; fi
+          gh secret set TELEGRAM_CHAT_ID --body "$id" --repo "${{ github.repository }}"
+          TELEGRAM_CHAT_ID="$id" python3 -m clipper.notify text "Gekoppeld! Vanaf nu krijg je hier een bericht bij elke post, en 1 uur en 30 minuten voor de deadline."

@@ -33,14 +33,24 @@
       "name": "Intents Festival 2026",
       "enabled": true,
       "start": "2026-12-15",
-      "dropbox": "https://www.dropbox.com/scl/fo/tx4o713oook52ylfm4mtv/AKqF3p3M8sIV7kzySl8fIWw?rlkey=ldtdpnezzg09cy22ev2erfd5k&dl=0"
+      "dropbox": "https://www.dropbox.com/scl/fo/tx4o713oook52ylfm4mtv/AKqF3p3M8sIV7kzySl8fIWw?rlkey=ldtdpnezzg09cy22ev2erfd5k&dl=0",
+      "slots": [
+        "07:30",
+        "12:30",
+        "19:30"
+      ]
     },
     {
       "id": "sbmg",
       "name": "SBMG in Ziggo Dome",
       "enabled": false,
       "start": "2026-12-16",
-      "drive_folder": "1yfiXCyky-UcIbROumyRgf-fhH7CqhrAq"
+      "drive_folder": "1yfiXCyky-UcIbROumyRgf-fhH7CqhrAq",
+      "slots": [
+        "09:00",
+        "17:00",
+        "21:00"
+      ]
     }
   ]
 }

@@ -6,7 +6,7 @@ on:
     # het script post alleen als het in Nederland rond 7:30, 12:30 of 19:30 is.
     # GitHub start geplande runs vaak 30-60 minuten te laat, daarom meerdere pogingen
     # rond elk tijdslot; een tijdslot wordt maar één keer gepost (state/state.json).
-    - cron: "5,15,25,35,45 5,6,10,11,17,18 * * *"
+    - cron: "5,20,35,50 5,6,7,8,10,11,14,15,16,17,18,19,20 * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -14,6 +14,9 @@ on:
         type: choice
         options: [test, instagram, droog, live, controle]
         default: test
+      campagne:
+        description: "Campagne-id (leeg = eerste actieve)"
+        default: ""
 
 permissions:
   contents: write
@@ -24,8 +27,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  post:
+  check:
     runs-on: ubuntu-latest
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: due
+        run: python3 -m clipper.due
+      # Openbare repo = gratis minuten: dan wachten tot precies het tijdslot.
+      - name: Wachten tot het tijdslot
+        if: github.event_name == 'schedule' && steps.due.outputs.due == 'true' && github.event.repository.private == false && steps.due.outputs.wait != '0'
+        run: sleep ${{ steps.due.outputs.wait }}
+
+  post:
+    needs: check
+    if: github.event_name != 'schedule' || needs.check.outputs.due == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      posted: ${{ steps.run.outputs.posted }}
+      deadline: ${{ steps.run.outputs.deadline }}
+      deadline_ts: ${{ steps.run.outputs.deadline_ts }}
+      links: ${{ steps.run.outputs.links }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -65,13 +88,14 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
+          C="${{ inputs.campagne }}"; [ -n "$C" ] && export CAMP="--campaign $C" || export CAMP=""
           case "${{ github.event_name }}/${{ inputs.mode }}" in
             schedule/*)     python -m clipper.main --scheduled ;;
-            */droog)        python -m clipper.main --dry-run ;;
+            */droog)        python -m clipper.main --dry-run $CAMP ;;
             */controle)     python -c "from clipper.publish import _ig_route as r; import os; h,u,_=r(os.environ['IG_ACCESS_TOKEN']); print('Instagram OK:', h, u)" ;;
-            */instagram)    python -m clipper.main --platforms instagram ;;
-            */live)         python -m clipper.main ;;
-            *)              python -m clipper.main --test ;;
+            */instagram)    python -m clipper.main --platforms instagram $CAMP ;;
+            */live)         python -m clipper.main $CAMP ;;
+            *)              python -m clipper.main --test $CAMP ;;
           esac
 
       - name: Clips bewaren (90 dagen, voor Clip Army-controles)
@@ -122,3 +146,33 @@ jobs:
             title="Posten mislukt om $(TZ=Europe/Amsterdam date +%H:%M)"
           fi
           gh issue create --title "$title" --body-file out/summary.md --assignee "${{ github.repository_owner }}"
+
+      - name: Telegram-bericht
+        if: always() && ((steps.run.outputs.posted != '' && steps.run.outputs.posted != '0') || (steps.run.outputs.failed != '' && steps.run.outputs.failed != '0'))
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 -m clipper.notify file out/summary.md
+
+  herinneringen:
+    # Alleen in een openbare repo (daar zijn de wachtminuten gratis).
+    needs: post
+    if: needs.post.outputs.posted != '' && needs.post.outputs.posted != '0' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      DEADLINE: ${{ needs.post.outputs.deadline }}
+      DEADLINE_TS: ${{ needs.post.outputs.deadline_ts }}
+      LINKS: ${{ needs.post.outputs.links }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Herinnering 1 uur voor de deadline
+        run: |
+          w=$(( DEADLINE_TS - 3600 - $(date +%s) )); [ $w -gt 0 ] && sleep $w
+          python3 -m clipper.notify text "Nog 1 uur: dien deze clip(s) in vóór $DEADLINE op cliparmy.nl. $LINKS"
+      - name: Herinnering een half uur voor de deadline
+        run: |
+          w=$(( DEADLINE_TS - 1800 - $(date +%s) )); [ $w -gt 0 ] && sleep $w
+          python3 -m clipper.notify text "LAATSTE KANS, nog 30 minuten: indienen vóór $DEADLINE. $LINKS"

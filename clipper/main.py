@@ -38,11 +38,11 @@ def save(path, data):
         fh.write("\n")
 
 
-def current_slot(cfg, now):
+def current_slot(cfg, now, slots=None):
     """Geeft 'YYYY-MM-DD HH:MM' terug als we binnen een tijdslot zitten, anders None."""
     before = cfg["slot_window_minutes"]["before"]
     after = cfg["slot_window_minutes"]["after"]
-    for s in cfg["slots"]:
+    for s in slots or cfg["slots"]:
         h, m = map(int, s.split(":"))
         slot = now.replace(hour=h, minute=m, second=0, microsecond=0)
         delta = (now - slot).total_seconds() / 60
@@ -77,6 +77,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--test", action="store_true")
     ap.add_argument("--platforms", default=None)
+    ap.add_argument("--campaign", default=None)
     args = ap.parse_args()
 
     cfg = load(CONFIG)
@@ -88,21 +89,32 @@ def main():
         print("Gepauzeerd in config.json, er wordt niets gepost.")
         return 0
 
-    slot = None
-    if args.scheduled:
-        slot = current_slot(cfg, now)
-        if not slot:
-            print(f"Geen tijdslot rond {now:%H:%M}, klaar.")
-            return 0
-        if slot in state.get("done_slots", []):
-            print(f"Tijdslot {slot} is al gedaan, klaar.")
-            return 0
 
     campaigns = active_campaigns(cfg, now.date())
+    if args.campaign:
+        campaigns = [c for c in campaigns if c["id"] == args.campaign]
     if not campaigns:
         print("Geen actieve campagne. Voeg een campagne toe in config.json.")
         write_output("posted", "0")
         return 0
+
+    # Elke campagne heeft eigen tijdslots; per tijdslot één clip per platform.
+    slot_of = {}
+    if args.scheduled:
+        due = []
+        for c in campaigns:
+            slot = current_slot(cfg, now, c.get("slots"))
+            key = f"{c['id']} {slot}" if slot else None
+            if slot and key not in state.get("done_slots", []):
+                due.append(c)
+                slot_of[c["id"]] = key
+        if not due:
+            print(f"Geen tijdslot rond {now:%H:%M}, klaar.")
+            write_output("posted", "0")
+            return 0
+        campaigns = due
+    else:
+        campaigns = campaigns[:1]
 
     platforms = args.platforms.split(",") if args.platforms else list(cfg["platforms"])
     if args.test and not args.platforms:
@@ -125,8 +137,7 @@ def main():
     results = []
     errors = []
     stamp = now.strftime("%Y%m%d-%H%M")
-    for i, platform in enumerate(platforms):
-        camp = campaigns[(len(state.get("done_slots", [])) + i) % len(campaigns)]
+    for camp, platform in [(c, p) for c in campaigns for p in platforms]:
         mod = CAMPAIGNS[camp["id"]]
         media_dir = os.path.join(MEDIA, camp["id"])
         mod.download_media(camp, media_dir)
@@ -160,14 +171,15 @@ def main():
             for camp, platform, link, path in results:
                 w.writerow([posted_at.strftime("%Y-%m-%d %H:%M"), camp["id"], platform, link,
                             deadline.strftime("%H:%M"), os.path.basename(path)])
-        if slot:
-            state.setdefault("done_slots", []).append(slot)
-            state["done_slots"] = state["done_slots"][-60:]
+        for camp_id, key in slot_of.items():
+            if any(c["id"] == camp_id for c, *_ in results):
+                state.setdefault("done_slots", []).append(key)
+        state["done_slots"] = state.get("done_slots", [])[-120:]
     save(STATE, state)
 
     lines = []
     if results and not args.dry_run:
-        lines.append(f"**Indienen vóór {deadline:%H:%M}** op cliparmy.nl "
+        lines.append(f"Nieuwe clip(s) gepost. Indienen vóór {deadline:%H:%M} op cliparmy.nl "
                      "(Campagnes > campagne openen > Submit Video).\n")
         for camp, platform, link, _ in results:
             lines.append(f"- {camp['name']} – {platform}: {link}")
@@ -178,6 +190,9 @@ def main():
         fh.write("\n".join(lines) + "\n")
     write_output("posted", str(len(results) if not args.dry_run else 0))
     write_output("deadline", deadline.strftime("%H:%M"))
+    write_output("deadline_ts", str(int(deadline.timestamp())))
+    write_output("links", " ; ".join(f"{c['name']} ({p}): {l}" for c, p, l, _ in results)
+                 if not args.dry_run else "")
     write_output("failed", str(len(errors)))
     return 1 if errors and not results else 0
 
