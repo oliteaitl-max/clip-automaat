@@ -95,8 +95,8 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
             "-t", f"{length:.3f}", "-vf", vf,
             "-af", f"afade=t=in:d=0.3,afade=t=out:st={length - 0.8:.2f}:d=0.8,"
                    "loudnorm=I=-12:TP=-1.0:LRA=9",
-            "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-profile:v", "high",
-            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out_path], check=True)
+            "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-maxrate", "12M", "-bufsize", "24M", "-profile:v", "high", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", out_path], check=True)
 
     caption = "\n".join([
         rng.choice(CAPTION_LINES), "",
