@@ -43,7 +43,7 @@
     {
       "id": "sbmg",
       "name": "SBMG in Ziggo Dome",
-      "enabled": false,
+      "enabled": true,
       "start": "2026-12-16",
       "drive_folder": "1yfiXCyky-UcIbROumyRgf-fhH7CqhrAq",
       "slots": [
