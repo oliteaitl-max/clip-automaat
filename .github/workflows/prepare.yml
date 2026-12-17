@@ -71,7 +71,4 @@ jobs:
             ffmpeg -loglevel error -y -ss 1.5 -i "$f" -frames:v 1 -vf scale=360:-2 "preview/wachtrij/${{ steps.d.outputs.datum }}/${b}_1.jpg"
             ffmpeg -loglevel error -y -ss 14 -i "$f" -frames:v 1 -vf scale=360:-2 "preview/wachtrij/${{ steps.d.outputs.datum }}/${b}_2.jpg"
           done
-          git config user.name "clip-automaat"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add preview state
-          git diff --cached --quiet || (git commit -m "Clips klaargezet voor ${{ steps.d.outputs.datum }}" && git pull --rebase origin main && git push)
+          python3 -m clipper.sync "Clips klaargezet voor ${{ steps.d.outputs.datum }}" state/state.json preview

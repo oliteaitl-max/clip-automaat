@@ -125,21 +125,17 @@ jobs:
       - name: Voorbeeldbeelden maken (alleen bij droog)
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'droog'
         run: |
-          rm -rf preview && mkdir -p preview
+          rm -rf preview/droog && mkdir -p preview/droog
           for f in out/*.mp4; do
             b=$(basename "$f" .mp4)
-            ffmpeg -loglevel error -y -ss 1 -i "$f" -ss 0 -frames:v 1 -vf scale=360:-1 "preview/${b}_1.jpg"
-            ffmpeg -loglevel error -y -sseof -1.5 -i "$f" -frames:v 1 -vf scale=360:-1 "preview/${b}_2.jpg"
+            ffmpeg -loglevel error -y -ss 1 -i "$f" -ss 0 -frames:v 1 -vf scale=360:-1 "preview/droog/${b}_1.jpg"
+            ffmpeg -loglevel error -y -sseof -1.5 -i "$f" -frames:v 1 -vf scale=360:-1 "preview/droog/${b}_2.jpg"
           done
-          git add -A preview || true
 
       - name: Logboek en status opslaan
         if: always()
         run: |
-          git config user.name "clip-automaat"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add state/state.json log/posts.csv
-          git diff --cached --quiet || (git commit -m "Logboek bijgewerkt" && git pull --rebase origin main && git push)
+          python3 -m clipper.sync "Logboek bijgewerkt" state/state.json log/posts.csv preview/droog
 
       - name: Mail sturen om in te dienen
         if: always() && ((steps.run.outputs.posted != '' && steps.run.outputs.posted != '0') || (steps.run.outputs.failed != '' && steps.run.outputs.failed != '0'))
