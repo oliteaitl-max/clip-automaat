@@ -126,7 +126,8 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
             subprocess.run([
                 "ffmpeg", "-loglevel", "error", "-y", "-ss", f"{start:.3f}",
                 "-i", os.path.join(media_dir, sc["file"]), "-t", f"{take:.3f}",
-                "-vf", fit, "-af", "aresample=48000,afade=t=in:d=0.15,"
+                "-vf", (render.HDR_TO_SDR if render.is_hdr(os.path.join(media_dir, sc["file"]))
+                        else "") + fit, *render.SDR_TAGS, "-af", "aresample=48000,afade=t=in:d=0.15,"
                                    f"afade=t=out:st={max(0, take - 0.25):.2f}:d=0.25",
                 "-ac", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                 "-c:a", "aac", "-b:a", "192k", part], check=True)
@@ -145,7 +146,7 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
             "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-maxrate", "12M",
             "-bufsize", "24M", "-profile:v", "high", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart",
-            out_path], check=True)
+            *render.SDR_TAGS, out_path], check=True)
 
     caption = "\n".join([
         rng.choice(CAPTION_LINES), "",

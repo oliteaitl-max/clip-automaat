@@ -91,3 +91,16 @@ def render(shots, out_path, top_text, bottom_text=None, bottom_from=None):
         ]
         subprocess.run(cmd, check=True)
     return total
+
+
+HDR_TO_SDR = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
+              "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,")
+SDR_TAGS = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+
+
+def is_hdr(path):
+    """iPhone-video's zijn vaak HDR (HLG). Instagram weigert die; dan eerst omzetten naar SDR."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=color_transfer", "-of", "csv=p=0", path],
+                         capture_output=True, text=True).stdout.strip()
+    return out in ("arib-std-b67", "smpte2084")
