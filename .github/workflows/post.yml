@@ -170,7 +170,7 @@ jobs:
   herinneringen:
     # Alleen in een openbare repo (daar zijn de wachtminuten gratis).
     needs: post
-    if: needs.post.outputs.posted != '' && needs.post.outputs.posted != '0' && github.event.repository.private == false
+    if: always() && needs.post.outputs.posted != '' && needs.post.outputs.posted != '0' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 200
     env:
