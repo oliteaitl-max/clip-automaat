@@ -223,6 +223,8 @@ def main():
                 else:
                     raise ValueError(f"Onbekend platform {platform}")
                 print(f"Gepost op {platform}: {link}")
+                tiktok = meta["caption"] + "\n#fyp #voorjou"
+                open(out_path[:-4] + ".tiktok.txt", "w", encoding="utf-8").write(tiktok)
                 first_post = first_post or dt.datetime.now(tz)
                 results.append((camp, platform, link, out_path))
                 with open(LOG, "a", newline="", encoding="utf-8") as fh:

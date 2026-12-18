@@ -156,6 +156,13 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python3 -m clipper.notify file out/summary.md
 
+      - name: Video's voor TikTok naar Telegram
+        if: always() && steps.run.outputs.posted != '' && steps.run.outputs.posted != '0'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 -m clipper.notify videos out
+
   herinneringen:
     # Alleen in een openbare repo (daar zijn de wachtminuten gratis).
     needs: post
