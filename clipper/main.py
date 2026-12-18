@@ -74,7 +74,13 @@ def _queued(camp_id, slot_key, platform):
         return None
     hhmm = slot_key.split()[-1].replace(":", "")
     path = os.path.join(QUEUE, f"{camp_id}-{hhmm}-{platform}.mp4")
-    return path if os.path.exists(path) and os.path.exists(path[:-4] + ".json") else None
+    if not (os.path.exists(path) and os.path.exists(path[:-4] + ".json")):
+        return None
+    from .render import is_hdr
+    if is_hdr(path):  # oude klaargezette clip met HDR-kenmerk: opnieuw maken
+        print(f"Klaargezette clip is HDR, wordt opnieuw gemaakt: {path}")
+        return None
+    return path
 
 
 def prepare(day):
