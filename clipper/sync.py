@@ -53,7 +53,7 @@ def main():
                 theirs = remote.stdout.splitlines()
                 rows = list(dict.fromkeys(theirs + mine))
                 open(p, "w", encoding="utf-8").write("\n".join(rows) + "\n")
-        git("reset", "-q", "--soft", "origin/main")
+        git("reset", "-q", "origin/main")  # index = nieuwste stand; alleen onze paden toevoegen
         present = [p for p in paths if os.path.exists(p)]
         if present:
             git("add", "-A", "--", *present)
