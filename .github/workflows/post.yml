@@ -12,7 +12,7 @@ on:
       mode:
         description: "test = YouTube privé, instagram = één echte Reel, droog = alleen clips maken, live = echt posten"
         type: choice
-        options: [test, instagram, droog, live, controle]
+        options: [test, instagram, droog, live, blok, controle]
         default: test
       campagne:
         description: "Campagne-id (leeg = eerste actieve)"
@@ -97,6 +97,7 @@ jobs:
           C="${{ inputs.campagne }}"; [ -n "$C" ] && export CAMP="--campaign $C" || export CAMP=""
           case "${{ github.event_name }}/${{ inputs.mode }}" in
             schedule/*)     python -m clipper.main --scheduled ;;
+            */blok)         python -m clipper.main --scheduled ;;
             */droog)        python -m clipper.main --dry-run $CAMP ;;
             */controle)     python -c "from clipper.publish import _ig_route as r; import os; h,u,_=r(os.environ['IG_ACCESS_TOKEN']); print('Instagram OK:', h, u)" ;;
             */instagram)    python -m clipper.main --platforms instagram $CAMP ;;
