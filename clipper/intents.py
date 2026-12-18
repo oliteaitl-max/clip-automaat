@@ -127,7 +127,7 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
     data = json.load(open(SCENES, encoding="utf-8"))
     scenes = [s for s in data["scenes"] if s.get("ok", True)]
     sources = [dict(a, path=os.path.join(media_dir, a["file"])) for a in data["audio"]]
-    length = rng.uniform(36, 44)
+    length = rng.uniform(31, 35)  # minimaal 30 s (campagne-eis), kort = meer kijkduur
 
     audio_path, audio_start, beats = pick_music(sources, rng, state, length)
     pts = _cut_points(beats, length)
@@ -175,7 +175,7 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
                         "-i", lst, "-c", "copy", joined], check=True)
 
         texts = render._drawtext_lines(hook, tmp, "hook", int(H * 0.15), 80,
-                                       enable="lt(t,3.2)")
+                                       enable=None)  # hele clip zichtbaar
         texts += render._drawtext_lines("INTENTS FESTIVAL 2026", tmp, "end", int(H * 0.80), 64,
                                         enable=f"gte(t,{length - 2.5:.2f})", wrap=30)
         vf = ",".join(texts)
@@ -196,6 +196,6 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
         "#ad | betaalde samenwerking met @intentsfestival",
         "#intentsfestival #hardstyle #festival #intents2026",
     ])
-    title = f"{hook} | Intents Festival 2026 #shorts"[:100]
+    title = f"{hook} 🔥 Intents Festival 2026 hardstyle #shorts"[:100]
     return {"hook": hook, "title": title, "caption": caption, "duration": round(length, 1),
             "tags": ["intentsfestival", "hardstyle", "festival", "intents2026"]}

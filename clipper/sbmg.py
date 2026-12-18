@@ -94,7 +94,7 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
     order = sorted(scenes, key=lambda s: (uses.get(s["id"], 0), -(s["end"] - s["start"]),
                                           rng.random()))
     # Eén lang moment, of een compilatie van korte momenten (elk met eigen live-geluid).
-    target = rng.uniform(30, 45)
+    target = rng.uniform(22, 30)  # korter = vaker helemaal bekeken
     picks, total, files = [], 0.0, set()
     for sc in order:
         if sc["file"] in files:
@@ -110,7 +110,7 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
         picks.append((sc, start, take))
         files.add(sc["file"])
         total += take
-        if total >= 25 or len(picks) == 3:
+        if total >= 20 or len(picks) == 3:
             break
     for sc, _, _ in picks:
         uses[sc["id"]] = uses.get(sc["id"], 0) + 1
@@ -133,7 +133,7 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
                 "-c:a", "aac", "-b:a", "192k", part], check=True)
             parts.append(part)
         texts = render._drawtext_lines(hook, tmp, "hook", int(H * 0.14), 76,
-                                       enable="lt(t,3.5)", wrap=20)
+                                       enable=None, wrap=20)  # hele clip zichtbaar
         texts += render._drawtext_lines("SBMG IN ZIGGO DOME", tmp, "end", int(H * 0.80), 64,
                                         enable=f"gte(t,{length - 2.5:.2f})", wrap=30)
         ins = sum([["-i", p] for p in parts], [])
@@ -154,6 +154,8 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
         "Betaalde samenwerking met @sbmoneygang",
         "#sbmg #ad #ziggodome",
     ])
-    title = f"{hook} | SBMG in Ziggo Dome #shorts"[:100]
+    song = picks[0][0].get("title")
+    title = (f"SBMG - {song} LIVE in de Ziggo Dome 🔥 #sbmg #shorts" if song and rng.random() < 0.6
+             else f"{hook} 🔥 SBMG Ziggo Dome #shorts")[:100]
     return {"hook": hook, "title": title, "caption": caption, "duration": round(length, 1),
             "tags": ["sbmg", "ziggodome", "sbmoneygang"]}

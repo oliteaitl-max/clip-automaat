@@ -14,6 +14,7 @@ import os
 import random
 import shutil
 import sys
+import time
 from zoneinfo import ZoneInfo
 
 from . import intents, moco, publish, sbmg
@@ -68,35 +69,50 @@ def active_campaigns(cfg, today):
 QUEUE = os.path.join(ROOT, "queue")
 
 
-def _queued(camp_id, slot_key, platform):
-    """Pad van een vooraf gemaakte clip voor dit tijdslot, als die er is."""
-    if not slot_key:
-        return None
-    hhmm = slot_key.split()[-1].replace(":", "")
-    path = os.path.join(QUEUE, f"{camp_id}-{hhmm}-{platform}.mp4")
-    if not (os.path.exists(path) and os.path.exists(path[:-4] + ".json")):
+def blocks_for(cfg, day):
+    """Postblokken van een dag: [(tijd, [campagne, ...])], alleen actieve campagnes."""
+    active = {c["id"]: c for c in active_campaigns(cfg, day)}
+    out = []
+    for b in cfg["blocks"]:
+        items = [active[c] for c in b["posts"] if c in active]
+        if not items and active:  # campagne uit: vul aan met wat wel loopt
+            items = [list(active.values())[n % len(active)] for n in range(len(b["posts"]))]
+        elif len(items) < len(b["posts"]) and items:
+            items = [items[n % len(items)] for n in range(len(b["posts"]))]
+        out.append((b["time"], items))
+    return out
+
+
+def _qbase(hhmm, n, camp_id, platform):
+    return os.path.join(QUEUE, f"blok-{hhmm}-{n}-{camp_id}-{platform}")
+
+
+def _queued(hhmm, n, camp_id, platform):
+    base = _qbase(hhmm, n, camp_id, platform)
+    if not (os.path.exists(base + ".mp4") and os.path.exists(base + ".json")):
         return None
     from .render import is_hdr
-    if is_hdr(path):  # oude klaargezette clip met HDR-kenmerk: opnieuw maken
-        print(f"Klaargezette clip is HDR, wordt opnieuw gemaakt: {path}")
+    if is_hdr(base + ".mp4"):
+        print(f"Klaargezette clip is HDR, wordt opnieuw gemaakt: {base}.mp4")
         return None
-    return path
+    return base + ".mp4"
 
 
 def prepare(day):
-    """Maak alle clips voor een dag vooraf (per campagne, tijdslot en platform)."""
+    """Maak alle clips voor een dag vooraf (per blok, per positie, per platform)."""
     cfg = load(CONFIG)
     state = load(STATE)
     rng = random.Random()
     os.makedirs(QUEUE, exist_ok=True)
     made = 0
-    for camp in active_campaigns(cfg, day):
-        mod = CAMPAIGNS[camp["id"]]
-        media_dir = os.path.join(MEDIA, camp["id"])
-        mod.download_media(camp, media_dir)
-        for s in camp.get("slots") or cfg["slots"]:
+    for t, items in blocks_for(cfg, day):
+        hhmm = t.replace(":", "")
+        for n, camp in enumerate(items, 1):
+            mod = CAMPAIGNS[camp["id"]]
+            media_dir = os.path.join(MEDIA, camp["id"])
+            mod.download_media(camp, media_dir)
             for platform in cfg["platforms"]:
-                base = os.path.join(QUEUE, f"{camp['id']}-{s.replace(':', '')}-{platform}")
+                base = _qbase(hhmm, n, camp["id"], platform)
                 if os.path.exists(base + ".mp4"):
                     continue
                 meta = mod.make_clip(camp, media_dir, base + ".mp4", state, rng, day.month)
@@ -131,37 +147,31 @@ def main():
     state = load(STATE)
     tz = ZoneInfo(cfg["timezone"])
     now = dt.datetime.now(tz)
-
     if cfg.get("paused"):
         print("Gepauzeerd in config.json, er wordt niets gepost.")
         return 0
 
-
-    campaigns = active_campaigns(cfg, now.date())
-    if args.campaign:
-        campaigns = [c for c in campaigns if c["id"] == args.campaign]
-    if not campaigns:
-        print("Geen actieve campagne. Voeg een campagne toe in config.json.")
-        write_output("posted", "0")
-        return 0
-
-    # Elke campagne heeft eigen tijdslots; per tijdslot één clip per platform.
-    slot_of = {}
+    # Wat moet er nu gepost worden? Een blok van meerdere clips, of (handmatig) één clip.
+    block_key, hhmm, items = None, None, []
     if args.scheduled:
-        due = []
-        for c in campaigns:
-            slot = current_slot(cfg, now, c.get("slots"))
-            key = f"{c['id']} {slot}" if slot else None
-            if slot and key not in state.get("done_slots", []):
-                due.append(c)
-                slot_of[c["id"]] = key
-        if not due:
-            print(f"Geen tijdslot rond {now:%H:%M}, klaar.")
+        for t, its in blocks_for(cfg, now.date()):
+            slot = current_slot(cfg, now, [t])
+            if slot and f"blok {slot}" not in state.get("done_slots", []):
+                block_key, hhmm, items = f"blok {slot}", t.replace(":", ""), its
+                break
+        if not items:
+            print(f"Geen blok rond {now:%H:%M}, klaar.")
             write_output("posted", "0")
             return 0
-        campaigns = due
     else:
-        campaigns = campaigns[:1]
+        camps = active_campaigns(cfg, now.date())
+        if args.campaign:
+            camps = [c for c in camps if c["id"] == args.campaign]
+        items = camps[:1]
+    if not items:
+        print("Geen actieve campagne.")
+        write_output("posted", "0")
+        return 0
 
     platforms = args.platforms.split(",") if args.platforms else list(cfg["platforms"])
     if args.test and not args.platforms:
@@ -169,82 +179,81 @@ def main():
     needed = {"youtube": ["YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"],
               "instagram": ["IG_ACCESS_TOKEN"]}
     if not args.dry_run:
-        missing = [p for p in platforms if not all(os.environ.get(k) for k in needed.get(p, []))]
-        for p in missing:
-            print(f"{p} overgeslagen: de sleutels staan nog niet in GitHub.")
-        platforms = [p for p in platforms if p not in missing]
+        platforms = [p for p in platforms if all(os.environ.get(k) for k in needed.get(p, []))]
         if not platforms:
-            print("Nog geen enkel platform gekoppeld, er wordt niets gepost.")
+            print("Geen platform gekoppeld, er wordt niets gepost.")
             write_output("posted", "0")
             write_output("failed", "0")
             return 0
 
     os.makedirs(OUT, exist_ok=True)
     rng = random.Random()
-    results = []
-    errors = []
-    stamp = now.strftime("%Y%m%d-%H%M")
-    for camp, platform in [(c, p) for c in campaigns for p in platforms]:
-        mod = CAMPAIGNS[camp["id"]]
-        media_dir = os.path.join(MEDIA, camp["id"])
-        out_path = os.path.join(OUT, f"{stamp}-{camp['id']}-{platform}.mp4")
-        queued = _queued(camp["id"], slot_of.get(camp["id"]), platform)
-        if queued:
-            shutil.copy(queued, out_path)
-            meta = json.load(open(queued[:-4] + ".json", encoding="utf-8"))
-            print(f"Klaargezette clip gebruikt: {queued} (hook: {meta['hook']})")
-        else:
-            mod.download_media(camp, media_dir)
-            meta = mod.make_clip(camp, media_dir, out_path, state, rng, now.month)
-            print(f"Clip gemaakt: {out_path} ({meta['duration']} s, hook: {meta['hook']})")
-        if args.dry_run:
-            results.append((camp, platform, "(niet gepost, test zonder posten)", out_path))
-            continue
-        try:
-            if platform == "youtube":
-                link = publish.youtube_upload(
-                    out_path, meta["title"], meta["caption"],
-                    privacy="private" if args.test else "public",
-                    tags=meta.get("tags", []))
-            elif platform == "instagram":
-                link = publish.instagram_upload(out_path, meta["caption"])
-            else:
-                raise ValueError(f"Onbekend platform {platform}")
-            print(f"Gepost op {platform}: {link}")
-            results.append((camp, platform, link, out_path))
-        except Exception as e:  # het andere platform moet gewoon doorgaan
-            print(f"FOUT bij {platform}: {e}", file=sys.stderr)
-            errors.append(f"{platform}: {e}")
+    results, errors = [], []
+    first_post = None
+    spacing = cfg.get("spacing_minutes", 0) * 60
+    for n, camp in enumerate(items, 1):
+        for platform in platforms:
+            if results and spacing and not args.dry_run:
+                print(f"{spacing // 60} minuten wachten voor de volgende post...")
+                time.sleep(spacing)
+            mod = CAMPAIGNS[camp["id"]]
+            media_dir = os.path.join(MEDIA, camp["id"])
+            stamp = dt.datetime.now(tz).strftime("%Y%m%d-%H%M")
+            out_path = os.path.join(OUT, f"{stamp}-{n}-{camp['id']}-{platform}.mp4")
+            queued = _queued(hhmm, n, camp["id"], platform) if hhmm else None
+            try:
+                if queued:
+                    shutil.copy(queued, out_path)
+                    meta = json.load(open(queued[:-4] + ".json", encoding="utf-8"))
+                    print(f"Klaargezette clip gebruikt: {queued} (hook: {meta['hook']})")
+                else:
+                    mod.download_media(camp, media_dir)
+                    meta = mod.make_clip(camp, media_dir, out_path, state, rng, now.month)
+                    print(f"Clip gemaakt: {out_path} ({meta['duration']} s, hook: {meta['hook']})")
+                if args.dry_run:
+                    results.append((camp, platform, "(niet gepost)", out_path))
+                    continue
+                if platform == "youtube":
+                    link = publish.youtube_upload(
+                        out_path, meta["title"], meta["caption"],
+                        privacy="private" if args.test else "public",
+                        tags=meta.get("tags", []))
+                elif platform == "instagram":
+                    link = publish.instagram_upload(out_path, meta["caption"])
+                else:
+                    raise ValueError(f"Onbekend platform {platform}")
+                print(f"Gepost op {platform}: {link}")
+                first_post = first_post or dt.datetime.now(tz)
+                results.append((camp, platform, link, out_path))
+                with open(LOG, "a", newline="", encoding="utf-8") as fh:
+                    dl = dt.datetime.now(tz) + dt.timedelta(hours=cfg["submit_within_hours"])
+                    csv.writer(fh).writerow([dt.datetime.now(tz).strftime("%Y-%m-%d %H:%M"),
+                                             camp["id"], platform, link, dl.strftime("%H:%M"),
+                                             os.path.basename(out_path)])
+            except Exception as e:  # de volgende clip moet gewoon doorgaan
+                print(f"FOUT bij {camp['id']} {platform}: {e}", file=sys.stderr)
+                errors.append(f"{camp['name']} ({platform}): {e}")
 
-    posted_at = dt.datetime.now(tz)
-    deadline = posted_at + dt.timedelta(hours=cfg["submit_within_hours"])
-    if not args.dry_run:
-        with open(LOG, "a", newline="", encoding="utf-8") as fh:
-            w = csv.writer(fh)
-            for camp, platform, link, path in results:
-                w.writerow([posted_at.strftime("%Y-%m-%d %H:%M"), camp["id"], platform, link,
-                            deadline.strftime("%H:%M"), os.path.basename(path)])
-        for camp_id, key in slot_of.items():
-            if any(c["id"] == camp_id for c, *_ in results):
-                state.setdefault("done_slots", []).append(key)
-        state["done_slots"] = state.get("done_slots", [])[-120:]
+    deadline = (first_post or dt.datetime.now(tz)) + dt.timedelta(hours=cfg["submit_within_hours"])
+    if block_key and results and not args.dry_run:
+        state.setdefault("done_slots", []).append(block_key)
+        state["done_slots"] = state["done_slots"][-120:]
     save(STATE, state)
 
     lines = []
     if results and not args.dry_run:
-        lines.append(f"Nieuwe clip(s) gepost. Indienen vóór {deadline:%H:%M} op cliparmy.nl "
-                     "(Campagnes > campagne openen > Submit Video).\n")
+        lines.append(f"{len(results)} nieuwe video's. Indienen vóór {deadline:%H:%M} op cliparmy.nl:\n")
         for camp, platform, link, _ in results:
-            lines.append(f"- {camp['name']} – {platform}: {link}")
+            lines.append(f"- {camp['name']}: {link}")
     if errors:
-        lines.append("\n**Mislukt:**")
+        lines.append("\nMislukt:")
         lines += [f"- {e}" for e in errors]
     with open(os.path.join(OUT, "summary.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
     write_output("posted", str(len(results) if not args.dry_run else 0))
     write_output("deadline", deadline.strftime("%H:%M"))
     write_output("deadline_ts", str(int(deadline.timestamp())))
-    write_output("links", " ; ".join(f"{c['name']} ({p}): {l}" for c, p, l, _ in results)
+    write_output("links", " ; ".join(f"{c['name']}: {l}" for c, p, l, _ in results)
                  if not args.dry_run else "")
     write_output("failed", str(len(errors)))
     return 1 if errors and not results else 0

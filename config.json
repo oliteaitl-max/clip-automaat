@@ -2,8 +2,8 @@
   "paused": false,
   "timezone": "Europe/Amsterdam",
   "slots": [
-    "07:30",
-    "12:30",
+    "08:00",
+    "13:00",
     "19:30"
   ],
   "slot_window_minutes": {
@@ -12,8 +12,7 @@
   },
   "submit_within_hours": 3,
   "platforms": [
-    "youtube",
-    "instagram"
+    "youtube"
   ],
   "campaigns": [
     {
@@ -33,23 +32,40 @@
       "name": "Intents Festival 2026",
       "enabled": true,
       "start": "2026-12-15",
-      "dropbox": "https://www.dropbox.com/scl/fo/tx4o713oook52ylfm4mtv/AKqF3p3M8sIV7kzySl8fIWw?rlkey=ldtdpnezzg09cy22ev2erfd5k&dl=0",
-      "slots": [
-        "07:30",
-        "12:30",
-        "19:30"
-      ]
+      "dropbox": "https://www.dropbox.com/scl/fo/tx4o713oook52ylfm4mtv/AKqF3p3M8sIV7kzySl8fIWw?rlkey=ldtdpnezzg09cy22ev2erfd5k&dl=0"
     },
     {
       "id": "sbmg",
       "name": "SBMG in Ziggo Dome",
       "enabled": true,
       "start": "2026-12-16",
-      "drive_folder": "1yfiXCyky-UcIbROumyRgf-fhH7CqhrAq",
-      "slots": [
-        "09:00",
-        "17:00",
-        "21:00"
+      "drive_folder": "1yfiXCyky-UcIbROumyRgf-fhH7CqhrAq"
+    }
+  ],
+  "spacing_minutes": 10,
+  "blocks": [
+    {
+      "time": "08:00",
+      "posts": [
+        "sbmg",
+        "intents",
+        "sbmg"
+      ]
+    },
+    {
+      "time": "13:00",
+      "posts": [
+        "intents",
+        "sbmg",
+        "intents"
+      ]
+    },
+    {
+      "time": "19:30",
+      "posts": [
+        "sbmg",
+        "intents",
+        "sbmg"
       ]
     }
   ]

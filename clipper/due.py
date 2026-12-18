@@ -18,23 +18,19 @@ def main():
     before, after = cfg["slot_window_minutes"]["before"], cfg["slot_window_minutes"]["after"]
     due = []
     wait = None
-    if not cfg.get("paused"):
-        for c in cfg["campaigns"]:
-            if not c.get("enabled"):
-                continue
-            if c.get("start") and now.date() < dt.date.fromisoformat(c["start"]):
-                continue
-            if c.get("end") and now.date() > dt.date.fromisoformat(c["end"]):
-                continue
-            for s in c.get("slots") or cfg["slots"]:
-                h, m = map(int, s.split(":"))
-                slot = now.replace(hour=h, minute=m, second=0, microsecond=0)
-                if -before <= (now - slot).total_seconds() / 60 <= after:
-                    key = f"{c['id']} {slot:%Y-%m-%d %H:%M}"
-                    if key not in state.get("done_slots", []):
-                        due.append(key)
-                        w = max(0, int((slot - now).total_seconds()))
-                        wait = w if wait is None else min(wait, w)
+    active = [c for c in cfg["campaigns"] if c.get("enabled")
+              and not (c.get("start") and now.date() < dt.date.fromisoformat(c["start"]))
+              and not (c.get("end") and now.date() > dt.date.fromisoformat(c["end"]))]
+    if not cfg.get("paused") and active:
+        for b in cfg["blocks"]:
+            h, m = map(int, b["time"].split(":"))
+            slot = now.replace(hour=h, minute=m, second=0, microsecond=0)
+            if -before <= (now - slot).total_seconds() / 60 <= after:
+                key = f"blok {slot:%Y-%m-%d %H:%M}"
+                if key not in state.get("done_slots", []):
+                    due.append(key)
+                    w = max(0, int((slot - now).total_seconds()))
+                    wait = w if wait is None else min(wait, w)
     print("Te posten:", due or "niets")
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
