@@ -22,10 +22,6 @@ permissions:
   contents: write
   issues: write
 
-concurrency:
-  group: clips-posten
-  cancel-in-progress: false
-
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -43,6 +39,10 @@ jobs:
   post:
     needs: check
     if: github.event_name != 'schedule' || needs.check.outputs.due == 'true'
+    # Alleen het posten zelf wacht op elkaar; herinneringen mogen nooit een post blokkeren.
+    concurrency:
+      group: clips-posten
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     outputs:
       posted: ${{ steps.run.outputs.posted }}
