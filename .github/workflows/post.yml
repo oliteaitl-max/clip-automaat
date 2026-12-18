@@ -6,7 +6,7 @@ on:
     # het script post alleen als het in Nederland rond 7:30, 12:30 of 19:30 is.
     # GitHub start geplande runs vaak 30-60 minuten te laat, daarom meerdere pogingen
     # rond elk tijdslot; een tijdslot wordt maar één keer gepost (state/state.json).
-    - cron: "5,20,35,50 5,6,7,8,10,11,12,13,16,17,18,19 * * *"
+    - cron: "5,35 4-19 * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -24,7 +24,10 @@ permissions:
 
 jobs:
   check:
+    # Start tot 2,5 uur vóór een blok en wacht dan tot het exacte tijdstip,
+    # zodat een late of overgeslagen GitHub-run niets uitmaakt.
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     outputs:
       due: ${{ steps.due.outputs.due }}
     steps:
