@@ -41,7 +41,7 @@ jobs:
     if: github.event_name != 'schedule' || needs.check.outputs.due == 'true'
     # Alleen het posten zelf wacht op elkaar; herinneringen mogen nooit een post blokkeren.
     concurrency:
-      group: clips-posten
+      group: post-job
       cancel-in-progress: false
     runs-on: ubuntu-latest
     outputs:
