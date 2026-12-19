@@ -97,11 +97,14 @@
   "POV: de drop op Intents": 2,
   "Dit moet je één keer meemaken": 2,
   "Intents 2026 in één minuut": 2,
-  "Wacht op de pyro": 2,
+  "Wacht op de pyro": 3,
   "Tag degene met wie je gaat": 2,
-  "Zo voelde Intents 2026": 1,
+  "Zo voelde Intents 2026": 2,
   "Het beste weekend van het jaar": 1,
-  "Wie gaat er volgend jaar mee?": 1
+  "Wie gaat er volgend jaar mee?": 2,
+  "Wie stond hier ook?": 2,
+  "Al heimwee naar Intents?": 2,
+  "POV: je eerste keer Intents": 2
  },
  "intents_audio_used": [
   "/home/runner/work/clip-automaat/clip-automaat/media/intents/IF26_ENDSHOW_SAT_FINAL.mp4@762",
@@ -130,7 +133,8 @@
   "/home/runner/work/clip-automaat/clip-automaat/media/intents/IF26_ENDSHOW_SAT_FINAL.mp4@802",
   "/home/runner/work/clip-automaat/clip-automaat/media/intents/IF26_ENDSHOW_SAT_FINAL.mp4@796",
   "/home/runner/work/clip-automaat/clip-automaat/media/intents/IF26_ENDSHOW_SAT_FINAL.mp4@768",
-  "/home/runner/work/clip-automaat/clip-automaat/media/intents/IF26_ENDSHOW_SAT_FINAL.mp4@348"
+  "/home/runner/work/clip-automaat/clip-automaat/media/intents/IF26_ENDSHOW_SAT_FINAL.mp4@348",
+  "/home/runner/work/clip-automaat/clip-automaat/media/intents/IF26_ENDSHOW_SAT_FINAL.mp4@794"
  ],
  "intents_scene_uses": {
   "end_stage_36": 14,
@@ -242,7 +246,45 @@
   "am_INTENT_149": 1,
   "am_10 - Z_5": 1,
   "end_pyro_57_57": 1,
-  "am_04 - D_0": 1
+  "am_04 - D_0": 1,
+  "end_pyro_1071_1071": 1,
+  "am_INTENT_139": 1,
+  "end_pyro_973_973": 1,
+  "am_INTENT_241": 1,
+  "am_12 - I_38": 1,
+  "end_stage_720_720": 1,
+  "am_INTENT_235": 1,
+  "am_12 - I_46": 1,
+  "am_11 - W_34": 1,
+  "am_INTENT_344": 1,
+  "end_stage_44_44": 1,
+  "am_INTENT_378": 1,
+  "end_pyro_395_395": 1,
+  "am_INTENT_63": 1,
+  "end_pyro_981_981": 1,
+  "am_08 - I_12": 1,
+  "end_stage_151_151": 1,
+  "am_10 - Z_17": 1,
+  "am_INTENT_372": 1,
+  "end_stage_12_12": 1,
+  "am_INTENT_426": 1,
+  "end_pyro_1055_1055": 1,
+  "am_INTENT_158": 1,
+  "end_stage_548_548": 1,
+  "am_INTENT_464": 1,
+  "end_stage_364_364": 1,
+  "am_INTENT_438": 1,
+  "end_stage_572_572": 1,
+  "am_11 - W_22": 1,
+  "end_pyro_683_683": 1,
+  "am_INTENT_75": 1,
+  "end_stage_178_178": 1,
+  "am_12 - I_58": 1,
+  "am_INTENT_390": 1,
+  "end_stage_744_744": 1,
+  "am_INTENT_452": 1,
+  "am_10 - Z_25": 1,
+  "am_UGC3_F_6": 1
  },
  "sbmg_scene_uses": {
   "2027 show reveal + intro 4x duurder#0": 1,
@@ -286,6 +328,14 @@
  "intents_clip_uses": {
   "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4@378": 1,
   "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4@382": 1,
-  "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4@402": 1
+  "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4@402": 1,
+  "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4@366": 1,
+  "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4@398": 1,
+  "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4@394": 1,
+  "11 - Weekend Recap (16x9) (v1).mp4@20": 1,
+  "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4@386": 1,
+  "11 - Weekend Recap (16x9) (v1).mp4@16": 1,
+  "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4@446": 1,
+  "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4@390": 1
  }
 }
