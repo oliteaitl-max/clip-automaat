@@ -56,7 +56,8 @@ def download_media(cfg, media_dir):
     """De omgezette beelden komen uit de cache van de inventaris-run.
     Alleen als een vrijgegeven bestand ontbreekt, wordt de Dropbox opnieuw opgehaald."""
     data = json.load(open(SCENES, encoding="utf-8"))
-    files = {s["file"] for s in data["scenes"]} | {a["file"] for a in data["audio"]}
+    files = ({s["file"] for s in data["scenes"]} | {a["file"] for a in data["audio"]}
+             | {c["file"] for c in data.get("clips", [])})
     missing = [f for f in files if not os.path.exists(os.path.join(media_dir, f))]
     if missing:
         print("Ontbrekende beelden, Dropbox ophalen:", missing)
@@ -123,8 +124,67 @@ def _cut_points(beat_times, length):
     return pts
 
 
+AFTER_HOOKS = [
+    "Dit was Intents 2026",
+    "Zo voelde Intents 2026",
+    "Wie stond hier ook?",
+    "Tag degene met wie je gaat",
+    "Hier krijg je kippenvel van",
+    "Dit moet je één keer meemaken",
+    "POV: je eerste keer Intents",
+    "Al heimwee naar Intents?",
+    "Kun je dit nog na Intents?",
+    "Het beste weekend van het jaar",
+]
+
+
+def make_aftermovie_clip(data, media_dir, out_path, state, rng):
+    """Doorlopend stuk uit de officiële aftermovie/recaps, met de eigen hardstyle-soundtrack."""
+    length = rng.uniform(31, 35)
+    clips = [c for c in data.get("clips", []) if c.get("ok", True)
+             and c["end"] - c["start"] >= length and os.path.exists(os.path.join(media_dir, c["file"]))]
+    if not clips:
+        return None
+    uses = state.setdefault("intents_clip_uses", {})
+    # Startpunten om de 4 s; het minst gebruikte stuk eerst.
+    cands = []
+    for c in clips:
+        t = c["start"]
+        while t + length <= c["end"]:
+            key = f"{c['file']}@{int(t)}"
+            cands.append((uses.get(key, 0), rng.random(), c, t, key))
+            t += 4
+    _, _, c, start, key = min(cands)
+    uses[key] = uses.get(key, 0) + 1
+    hooks = state.setdefault("hook_uses", {})
+    hook = sorted(AFTER_HOOKS, key=lambda h: (hooks.get(h, 0), rng.random()))[0]
+    hooks[hook] = hooks.get(hook, 0) + 1
+    with tempfile.TemporaryDirectory() as tmp:
+        texts = render._drawtext_lines(hook, tmp, "hook", int(H * 0.13), 80, enable=None)
+        texts += render._drawtext_lines("INTENTS FESTIVAL 2026", tmp, "end", int(H * 0.82), 60,
+                                        enable=f"gte(t,{length - 2.5:.2f})", wrap=30)
+        src = os.path.join(media_dir, c["file"])
+        pre = render.HDR_TO_SDR if render.is_hdr(src) else ""
+        subprocess.run([
+            "ffmpeg", "-loglevel", "error", "-y", "-ss", f"{start:.3f}", "-i", src,
+            "-t", f"{length:.3f}", "-vf",
+            pre + f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                  f"fps={FPS},setsar=1,format=yuv420p," + ",".join(texts),
+            "-af", f"afade=t=out:st={length - 0.6:.2f}:d=0.6,loudnorm=I=-11:TP=-1.0:LRA=7",
+            "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-maxrate", "12M", "-bufsize", "24M",
+            "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ar", "48000",
+            "-movflags", "+faststart", *render.SDR_TAGS, out_path], check=True)
+    return hook, length
+
+
 def make_clip(cfg, media_dir, out_path, state, rng, month):
     data = json.load(open(SCENES, encoding="utf-8"))
+    # Afwisselen: meestal aftermovie/recap (mensen, daglicht, emotie), soms de endshow-edit.
+    if data.get("clips") and rng.random() < 0.7:
+        res = make_aftermovie_clip(data, media_dir, out_path, state, rng)
+        if res:
+            hook, length = res
+            return _meta(hook, length, rng)
     scenes = [s for s in data["scenes"] if s.get("ok", True)]
     sources = [dict(a, path=os.path.join(media_dir, a["file"])) for a in data["audio"]]
     length = rng.uniform(31, 35)  # minimaal 30 s (campagne-eis), kort = meer kijkduur
@@ -190,6 +250,10 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
             "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart",
             *render.SDR_TAGS, out_path], check=True)
 
+    return _meta(hook, length, rng)
+
+
+def _meta(hook, length, rng):
     caption = "\n".join([
         rng.choice(CAPTION_LINES), "",
         "Intents Festival 2026",
