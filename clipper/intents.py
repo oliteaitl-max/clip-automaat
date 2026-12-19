@@ -133,7 +133,7 @@ AFTER_HOOKS = [
     "Dit moet je één keer meemaken",
     "POV: je eerste keer Intents",
     "Al heimwee naar Intents?",
-    "Kun je dit nog na Intents?",
+    "Wie gaat er volgend jaar mee?",
     "Het beste weekend van het jaar",
 ]
 
