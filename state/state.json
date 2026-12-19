@@ -13,7 +13,8 @@
   "sbmg 2026-12-18 17:00",
   "intents 2026-12-18 19:30",
   "blok 2026-12-18 19:30",
-  "blok 2026-12-19 08:00"
+  "blok 2026-12-19 08:00",
+  "blok 2026-12-19 13:00"
  ],
  "shot_uses": {
   "IMG_4395.mov": 1,
@@ -96,7 +97,8 @@
   "Dit moet je één keer meemaken": 2,
   "Intents 2026 in één minuut": 2,
   "Wacht op de pyro": 2,
-  "Tag degene met wie je gaat": 2
+  "Tag degene met wie je gaat": 2,
+  "Zo voelde Intents 2026": 1
  },
  "intents_audio_used": [
   "/home/runner/work/clip-automaat/clip-automaat/media/intents/IF26_ENDSHOW_SAT_FINAL.mp4@762",
@@ -277,5 +279,8 @@
   "Niemand had Chivv verwacht": 1,
   "Als je Caribbean hier niet live hebt gehoord...": 1,
   "De hele Ziggo Dome op Schatje Wie Ben Jij": 1
+ },
+ "intents_clip_uses": {
+  "INTENTS FESTIVAL 2026_AFTERMOVIE_FINAL.mp4@378": 1
  }
 }
