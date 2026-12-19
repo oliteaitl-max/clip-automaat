@@ -37,9 +37,10 @@
     {
       "id": "sbmg",
       "name": "SBMG in Ziggo Dome",
-      "enabled": true,
+      "enabled": false,
       "start": "2026-12-16",
-      "drive_folder": "1yfiXCyky-UcIbROumyRgf-fhH7CqhrAq"
+      "drive_folder": "1yfiXCyky-UcIbROumyRgf-fhH7CqhrAq",
+      "end": "2026-12-18"
     }
   ],
   "spacing_minutes": 10,
@@ -47,25 +48,25 @@
     {
       "time": "08:00",
       "posts": [
-        "sbmg",
         "intents",
-        "sbmg"
+        "intents",
+        "intents"
       ]
     },
     {
       "time": "13:00",
       "posts": [
         "intents",
-        "sbmg",
+        "intents",
         "intents"
       ]
     },
     {
       "time": "19:30",
       "posts": [
-        "sbmg",
         "intents",
-        "sbmg"
+        "intents",
+        "intents"
       ]
     }
   ]
