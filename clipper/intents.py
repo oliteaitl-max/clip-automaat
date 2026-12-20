@@ -180,7 +180,10 @@ def make_aftermovie_clip(data, media_dir, out_path, state, rng):
 def make_clip(cfg, media_dir, out_path, state, rng, month):
     data = json.load(open(SCENES, encoding="utf-8"))
     # Afwisselen: meestal aftermovie/recap (mensen, daglicht, emotie), soms de endshow-edit.
-    if data.get("clips") and rng.random() < 0.7:
+    if rng.random() < 0.65:
+        hook, length = make_drop_clip(data, media_dir, out_path, state, rng)
+        return _meta(hook, length, rng)
+    if data.get("clips"):
         res = make_aftermovie_clip(data, media_dir, out_path, state, rng)
         if res:
             hook, length = res
@@ -253,6 +256,135 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
     return _meta(hook, length, rng)
 
 
+# ---------------------------------------------------------------------------
+# Stijl 2: "drop eerst" — gemaakt om mensen in de eerste seconde vast te houden.
+# ---------------------------------------------------------------------------
+DROP_HOOKS = [
+    "Hardste drop van Intents 2026?",
+    "Zet je volume op 100",
+    "Dit moment vergeet niemand",
+    "Hier ging heel Intents los",
+    "Kippenvel garantie",
+    "POV: je staat vooraan bij de endshow",
+    "Dit is waarom Intents uitverkocht is",
+    "Geen enkel festival doet dit na",
+    "Tag iemand die dit moet zien",
+    "Zo eindigt Intents 2026",
+]
+MID_TEXTS = ["Kijk naar die vlammen", "En dit is nog niet eens het einde", "Hoe hard is dit?",
+             "Luister naar die bass", "Dit is de mainstage"]
+CTA_TEXTS = ["Was jij erbij? Laat het weten", "Wie gaat er volgend jaar mee?",
+             "Tag je festivalmaatje", "Welke act was jouw favoriet?"]
+
+
+def find_drops(path, start, end, sr=22050):
+    """Tijden (s, binnen het bestand) waarop de energie plotseling hard omhoog gaat: drops."""
+    y, sr = _load_audio(path, start, end - start, sr)
+    hop = 512
+    rms = np.sqrt(np.convolve(y ** 2, np.ones(hop) / hop, mode="same"))[::hop]
+    fps = sr / hop
+    k = np.ones(int(fps * 0.25)) / int(fps * 0.25)
+    rms = np.convolve(rms, k, mode="same")
+    after, before = int(fps * 2), int(fps * 3)
+    out = []
+    for i in range(before, len(rms) - int(fps * 8), int(fps * 0.25)):
+        a, b = rms[i:i + after].mean(), rms[i - before:i].mean()
+        loud = rms[i:i + int(fps * 8)].mean()
+        out.append((a / (b + 1e-4), loud, start + i / fps))
+    if not out:
+        return []
+    loud_ref = np.percentile([o[1] for o in out], 60)
+    cands = sorted([o for o in out if o[1] >= loud_ref and o[0] >= 1.5], reverse=True)
+    picked = []
+    for score, loud, t in cands:
+        if all(abs(t - p) > 20 for p in picked):
+            picked.append(t)
+    return picked
+
+
+def make_drop_clip(data, media_dir, out_path, state, rng):
+    import librosa
+    length = rng.uniform(31, 33)
+    src = data["audio"][0]
+    path = os.path.join(media_dir, src["file"])
+    drops = state.get("intents_drops")
+    if not drops:
+        drops = find_drops(path, src["start"], src["end"])
+        state["intents_drops"] = drops
+    used = state.setdefault("intents_drop_uses", {})
+    drop = min(drops, key=lambda t: (used.get(str(int(t)), 0), rng.random()))
+    used[str(int(drop))] = used.get(str(int(drop)), 0) + 1
+    a_start = max(0.0, drop - 0.12)
+    y, sr = _load_audio(path, a_start, length)
+    _, beats = librosa.beat.beat_track(y=y, sr=sr, units="time", start_bpm=150)
+    # Knippen om de 2 tellen (energie hoog vanaf de eerste seconde).
+    pts = [0.0]
+    for t in beats[2::2]:
+        if t - pts[-1] >= 0.45 and length - t > 0.5:
+            pts.append(float(t))
+    pts.append(length)
+
+    scenes = [s for s in data["scenes"] if s.get("ok", True)]
+    uses = state.setdefault("intents_scene_uses", {})
+    hero = [s for s in scenes if s.get("tag") == "pyro"] or scenes
+    order, last_file = [], None
+    for n in range(len(pts) - 1):
+        pool = hero if n == 0 or rng.random() < 0.35 else scenes
+        cands = sorted(pool, key=lambda s: (uses.get(s["id"], 0), rng.random()))
+        pick = next((s for s in cands if s["file"] != last_file), cands[0])
+        order.append(pick)
+        uses[pick["id"]] = uses.get(pick["id"], 0) + 1
+        last_file = pick["file"]
+
+    hooks = state.setdefault("hook_uses", {})
+    hook = sorted(DROP_HOOKS, key=lambda h: (hooks.get(h, 0), rng.random()))[0]
+    hooks[hook] = hooks.get(hook, 0) + 1
+    mid, cta = rng.choice(MID_TEXTS), rng.choice(CTA_TEXTS)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        segs = []
+        for n, scene in enumerate(order):
+            frames = max(1, round(pts[n + 1] * FPS) - round(pts[n] * FPS))
+            dur = frames / FPS
+            span = scene["end"] - scene["start"]
+            st = scene["start"] + rng.uniform(0, max(0.0, span - dur))
+            punch = n == 0 or rng.random() < 0.3
+            zoom = f"scale=iw*1.15:ih*1.15,crop={W}:{H}," if punch else ""
+            src_v = os.path.join(media_dir, scene["file"])
+            pre = render.HDR_TO_SDR if render.is_hdr(src_v) else ""
+            seg = os.path.join(tmp, f"s{n:03d}.mp4")
+            subprocess.run([
+                "ffmpeg", "-loglevel", "error", "-y", "-ss", f"{st:.3f}", "-i", src_v,
+                "-vf", pre + f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                       f"{zoom}fps={FPS},setsar=1,format=yuv420p",
+                "-frames:v", str(frames), "-an", "-c:v", "libx264", "-preset", "veryfast",
+                "-crf", "16", seg], check=True)
+            segs.append(seg)
+        lst = os.path.join(tmp, "list.txt")
+        open(lst, "w").writelines(f"file '{x}'\n" for x in segs)
+        joined = os.path.join(tmp, "joined.mp4")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0",
+                        "-i", lst, "-c", "copy", joined], check=True)
+        m0 = length * 0.45
+        texts = render._drawtext_lines(hook, tmp, "hook", int(H * 0.13), 86, enable=None)
+        texts += render._drawtext_lines(mid, tmp, "mid", int(H * 0.45), 72,
+                                        enable=f"between(t,{m0:.2f},{m0 + 2.2:.2f})", wrap=20)
+        texts += render._drawtext_lines(cta, tmp, "cta", int(H * 0.72), 70,
+                                        enable=f"gte(t,{length - 3.5:.2f})", wrap=20)
+        subprocess.run([
+            "ffmpeg", "-loglevel", "error", "-y", "-i", joined,
+            "-ss", f"{a_start:.3f}", "-t", f"{length:.3f}", "-i", path,
+            "-filter_complex",
+            f"[0:v]{','.join(texts)}[v];[1:a]afade=t=out:st={length - 0.15:.2f}:d=0.15,"
+            "loudnorm=I=-10:TP=-1.0:LRA=6[a]",
+            "-map", "[v]", "-map", "[a]", "-t", f"{length:.3f}",
+            "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-maxrate", "12M",
+            "-bufsize", "24M", "-profile:v", "high", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart",
+            *render.SDR_TAGS, out_path], check=True)
+    return hook, length
+
+
 def _meta(hook, length, rng):
     caption = "\n".join([
         rng.choice(CAPTION_LINES), "",
@@ -260,6 +392,6 @@ def _meta(hook, length, rng):
         "#ad | betaalde samenwerking met @intentsfestival",
         "#intentsfestival #hardstyle #festival #intents2026",
     ])
-    title = f"{hook} 🔥 Intents Festival 2026 hardstyle #shorts"[:100]
+    title = f"{hook} 🔥 Intents Festival 2026 #hardstyle #shorts"[:100]
     return {"hook": hook, "title": title, "caption": caption, "duration": round(length, 1),
             "tags": ["intentsfestival", "hardstyle", "festival", "intents2026"]}

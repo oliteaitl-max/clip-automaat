@@ -84,7 +84,7 @@ def blocks_for(cfg, day):
 
 
 def _qbase(hhmm, n, camp_id, platform):
-    return os.path.join(QUEUE, f"blok-{hhmm}-{n}-{camp_id}-{platform}")
+    return os.path.join(QUEUE, f"v2-blok-{hhmm}-{n}-{camp_id}-{platform}")
 
 
 def _queued(hhmm, n, camp_id, platform):
