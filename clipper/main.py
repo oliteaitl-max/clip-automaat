@@ -83,8 +83,11 @@ def blocks_for(cfg, day):
     return out
 
 
+QUEUE_VERSION = "v3"
+
+
 def _qbase(hhmm, n, camp_id, platform):
-    return os.path.join(QUEUE, f"v2-blok-{hhmm}-{n}-{camp_id}-{platform}")
+    return os.path.join(QUEUE, f"{QUEUE_VERSION}-blok-{hhmm}-{n}-{camp_id}-{platform}")
 
 
 def _queued(hhmm, n, camp_id, platform):
@@ -105,8 +108,11 @@ def prepare(day):
     rng = random.Random()
     os.makedirs(QUEUE, exist_ok=True)
     made = 0
+    now = dt.datetime.now(ZoneInfo(cfg.get("timezone", "Europe/Amsterdam")))
     for t, items in blocks_for(cfg, day):
         hhmm = t.replace(":", "")
+        if day == now.date() and t <= now.strftime("%H:%M"):
+            continue  # blok is al geweest
         for n, camp in enumerate(items, 1):
             mod = CAMPAIGNS[camp["id"]]
             media_dir = os.path.join(MEDIA, camp["id"])

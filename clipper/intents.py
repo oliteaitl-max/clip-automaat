@@ -180,10 +180,12 @@ def make_aftermovie_clip(data, media_dir, out_path, state, rng):
 def make_clip(cfg, media_dir, out_path, state, rng, month):
     data = json.load(open(SCENES, encoding="utf-8"))
     # Afwisselen: meestal aftermovie/recap (mensen, daglicht, emotie), soms de endshow-edit.
-    if rng.random() < 0.65:
+    style = cfg.get("style", "v2")
+    if style == "v2" and rng.random() < 0.65:
         hook, length = make_drop_clip(data, media_dir, out_path, state, rng)
         return _meta(hook, length, rng)
-    if data.get("clips"):
+    # Stijl 1 (zoals 20 dec, ~1.000 views per video): 70% aftermovie, anders endshow-edit.
+    if data.get("clips") and (style == "v2" or rng.random() < 0.7):
         res = make_aftermovie_clip(data, media_dir, out_path, state, rng)
         if res:
             hook, length = res
