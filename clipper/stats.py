@@ -13,11 +13,24 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def views(url):
     vid = url.rstrip("/").split("/")[-1]
-    r = requests.get(f"https://www.youtube.com/shorts/{vid}", timeout=30,
-                     headers={"Accept-Language": "en", "User-Agent": "Mozilla/5.0"},
-                     cookies={"CONSENT": "YES+1"})
-    m = re.search(r'"viewCount":"(\d+)"', r.text) or re.search(r'"viewCount":\{"simpleText":"([\d,.]+)', r.text)
-    return int(re.sub(r"\D", "", m.group(1))) if m else None
+    headers = {"Accept-Language": "en-US,en;q=0.9",
+               "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                             "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
+    cookies = {"CONSENT": "YES+1", "SOCS": "CAI"}
+    for page in (f"https://www.youtube.com/shorts/{vid}", f"https://www.youtube.com/watch?v={vid}"):
+        try:
+            r = requests.get(page, timeout=30, headers=headers, cookies=cookies)
+        except requests.RequestException as e:
+            print("fout", page, e)
+            continue
+        m = (re.search(r'"viewCount":"(\d+)"', r.text)
+             or re.search(r'"viewCount":\{"simpleText":"([\d,.]+)', r.text)
+             or re.search(r'itemprop="interactionCount" content="(\d+)"', r.text))
+        if m:
+            return int(re.sub(r"\D", "", m.group(1)))
+        t = re.search(r"<title>(.*?)</title>", r.text, re.S)
+        print("geen views op", page, r.status_code, r.url[:80], (t.group(1)[:60] if t else ""))
+    return None
 
 
 def main():
