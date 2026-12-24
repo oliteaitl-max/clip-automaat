@@ -30,11 +30,10 @@
     {
       "id": "intents",
       "name": "Intents Festival 2026",
-      "enabled": false,
-      "start": "2026-12-15",
+      "enabled": true,
+      "start": "2026-12-24",
       "dropbox": "https://www.dropbox.com/scl/fo/tx4o713oook52ylfm4mtv/AKqF3p3M8sIV7kzySl8fIWw?rlkey=ldtdpnezzg09cy22ev2erfd5k&dl=0",
-      "style": "v1",
-      "end": "2026-12-23"
+      "style": "v2"
     },
     {
       "id": "sbmg",
@@ -50,24 +49,18 @@
     {
       "time": "08:00",
       "posts": [
-        "intents",
-        "intents",
         "intents"
       ]
     },
     {
       "time": "13:00",
       "posts": [
-        "intents",
-        "intents",
         "intents"
       ]
     },
     {
       "time": "19:30",
       "posts": [
-        "intents",
-        "intents",
         "intents"
       ]
     }
