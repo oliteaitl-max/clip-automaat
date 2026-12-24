@@ -29,6 +29,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           pip install -q -r requirements.txt
+          pip install -q ultralytics --extra-index-url https://download.pytorch.org/whl/cpu || true
+      - uses: actions/cache/restore@v4
+        with:
+          path: media/livesets
+          key: media-livesets-v1-latest
+          restore-keys: media-livesets-v1-
       - uses: actions/cache/restore@v4
         with:
           path: media/intents

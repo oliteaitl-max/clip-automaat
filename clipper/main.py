@@ -83,7 +83,7 @@ def blocks_for(cfg, day):
     return out
 
 
-QUEUE_VERSION = "v3"
+QUEUE_VERSION = "v4"
 
 
 def _qbase(hhmm, n, camp_id, platform):

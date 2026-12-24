@@ -181,11 +181,20 @@ def make_clip(cfg, media_dir, out_path, state, rng, month):
     data = json.load(open(SCENES, encoding="utf-8"))
     # Afwisselen: meestal aftermovie/recap (mensen, daglicht, emotie), soms de endshow-edit.
     style = cfg.get("style", "v2")
-    if style == "v2" and rng.random() < 0.65:
+    if style == "v3":
+        # Om en om: live-set-drop (nieuw beeld) en de andere stijlen.
+        n = state.get("intents_v3_counter", 0)
+        state["intents_v3_counter"] = n + 1
+        if n % 3 != 2:
+            res = make_liveset_clip(out_path, state, rng)
+            if res:
+                hook, length, title = res
+                return _meta(hook, length, rng, title_hint=title, exact_title=True)
+    if style in ("v2", "v3") and rng.random() < 0.65:
         hook, length = make_drop_clip(data, media_dir, out_path, state, rng)
         return _meta(hook, length, rng)
     # Stijl 1 (zoals 20 dec, ~1.000 views per video): 70% aftermovie, anders endshow-edit.
-    if data.get("clips") and (style == "v2" or rng.random() < 0.7):
+    if data.get("clips") and (style in ("v2", "v3") or rng.random() < 0.7):
         res = make_aftermovie_clip(data, media_dir, out_path, state, rng)
         if res:
             hook, length = res
@@ -387,13 +396,145 @@ def make_drop_clip(data, media_dir, out_path, state, rng):
     return hook, length
 
 
-def _meta(hook, length, rng):
-    caption = "\n".join([
-        rng.choice(CAPTION_LINES), "",
-        "Intents Festival 2026",
-        "#ad | betaalde samenwerking met @intentsfestival",
-        "#intentsfestival #hardstyle #festival #intents2026",
-    ])
-    title = f"{hook} 🔥 Intents Festival 2026 #hardstyle #shorts"[:100]
+# ---------------------------------------------------------------------------
+# Stijl 3: drops uit de officiële live sets van 2026 (YouTube-kanaal van Intents).
+# Nieuw beeld voor het kanaal, met de naam van de DJ: daar wordt ook op gezocht.
+# ---------------------------------------------------------------------------
+LIVESETS = os.path.join(ROOT, "campaigns", "intents_livesets.json")
+LIVESET_DIR = os.path.join(ROOT, "media", "livesets")
+LIVESET_HOOKS = [
+    "{artist} sloopte Intents 2026",
+    "Deze drop van {artist}",
+    "{artist} op Intents 2026",
+    "Wacht op de drop van {artist}",
+    "Zo klonk {artist} live op Intents",
+    "{artist} = kippenvel",
+    "Dit deed {artist} met de crowd",
+]
+LIVESET_TITLES = [
+    "{artist} drop op Intents Festival 2026",
+    "{artist} LIVE | Intents Festival 2026",
+    "{artist} - Intents 2026 drop",
+    "De drop van {artist} op Intents Festival",
+    "{artist} op Intents 2026",
+]
+
+
+def _duration(path):
+    p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                        "-of", "csv=p=0", path], capture_output=True, text=True, check=True)
+    return float(p.stdout.strip())
+
+
+_YOLO = None
+
+
+def _drink_free(path, start, length):
+    """Fles/glas/beker in beeld? Dan niet gebruiken. Zonder detector: alleen als dat zo ingesteld is."""
+    global _YOLO
+    try:
+        from ultralytics import YOLO
+    except ImportError:
+        return os.environ.get("ALLOW_NO_SCAN") == "1"
+    if _YOLO is None:
+        _YOLO = YOLO("yolov8m.pt")
+    w, h = 640, 360
+    proc = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{max(0, start - 2):.2f}",
+                           "-t", f"{length + 4:.2f}", "-i", path, "-vf", f"fps=2,scale={w}:{h}",
+                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                          capture_output=True, check=True).stdout
+    n = len(proc) // (w * h * 3)
+    for i in range(n):
+        img = np.frombuffer(proc[i * w * h * 3:(i + 1) * w * h * 3], np.uint8).reshape(h, w, 3)
+        r = _YOLO.predict(img[:, :, ::-1], conf=0.25, classes=[39, 40, 41], verbose=False)[0]
+        if len(r.boxes):
+            return False
+    return True
+
+
+def make_liveset_clip(out_path, state, rng):
+    if not os.path.exists(LIVESETS):
+        return None
+    sets = [s for s in json.load(open(LIVESETS, encoding="utf-8"))
+            if os.path.exists(os.path.join(LIVESET_DIR, s["id"] + ".mp4"))]
+    if not sets:
+        return None
+    used = state.setdefault("intents_liveset_used", {})
+    sets.sort(key=lambda s: (len(used.get(s["id"], [])), rng.random()))
+    drops_cache = state.setdefault("intents_liveset_drops", {})
+    for s in sets:
+        path = os.path.join(LIVESET_DIR, s["id"] + ".mp4")
+        if s["id"] not in drops_cache:
+            dur = _duration(path)
+            drops_cache[s["id"]] = [round(t, 2) for t in find_drops(path, 60, max(120, dur - 60), sr=11025)]
+        cands = [t for t in drops_cache[s["id"]]
+                 if all(abs(t - u) > 45 for u in used.get(s["id"], []))]
+        for drop in cands[:10]:
+            length = rng.uniform(32, 38)
+            start = max(0.0, drop - 0.15)
+            if not _drink_free(path, start, length):
+                print(f"Drank in beeld, overgeslagen: {s['id']} @ {drop:.0f}s")
+                used.setdefault(s["id"], []).append(drop)
+                continue
+            used.setdefault(s["id"], []).append(drop)
+            return _render_liveset(s, path, start, length, out_path, state, rng)
+    return None
+
+
+def _render_liveset(s, path, start, length, out_path, state, rng):
+    artist = s["artist"]
+    hook = rng.choice(LIVESET_HOOKS).format(artist=artist)
+    cta = rng.choice(CTA_TEXTS)
+    fw, fh = 1400, 788  # voorgrond: 16:9, iets ingezoomd
+    with tempfile.TemporaryDirectory() as tmp:
+        texts = render._drawtext_lines(hook, tmp, "hook", int(H * 0.12), 80, wrap=20)
+        texts += render._drawtext_lines("Intents Festival 2026", tmp, "sub", int(H * 0.74), 58, wrap=30)
+        texts += render._drawtext_lines(cta, tmp, "cta", int(H * 0.82), 64,
+                                        enable=f"gte(t,{length - 3.5:.2f})", wrap=22)
+        fc = (f"[0:v]fps={FPS},split[a][b];"
+              f"[a]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,"
+              f"scale={W}:{H},eq=brightness=-0.12[bg];"
+              f"[b]scale={fw}:{fh},crop={W}:{fh},"
+              f"zoompan=z='min(1+0.0006*on,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{fh}:fps={FPS}[fg];"
+              f"[bg][fg]overlay=0:{(H - fh) // 2},setsar=1,{','.join(texts)}[v];"
+              f"[0:a]afade=t=in:d=0.05,afade=t=out:st={length - 0.2:.2f}:d=0.2,"
+              "loudnorm=I=-10:TP=-1.0:LRA=6[aout]")
+        subprocess.run([
+            "ffmpeg", "-loglevel", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{length:.3f}",
+            "-i", path, "-filter_complex", fc, "-map", "[v]", "-map", "[aout]",
+            "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-maxrate", "12M",
+            "-bufsize", "24M", "-profile:v", "high", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart",
+            *render.SDR_TAGS, out_path], check=True)
+    title = rng.choice(LIVESET_TITLES).format(artist=artist)
+    return hook, length, title
+
+
+TITLE_FORMATS = [
+    "{hook}",
+    "{hook} | Intents Festival 2026",
+    "{hook} (Intents 2026)",
+    "Intents Festival 2026: {hook_l}",
+    "{hook} #intentsfestival",
+    "{hook} 🔥",
+    "{hook} #hardstyle",
+]
+EXTRA_TAGS = ["#hardstyle", "#rawstyle", "#uptempo", "#festival", "#intents2026", "#hardstyledrop",
+              "#festivalseason", "#hardstylemusic", "#rave"]
+
+
+def _meta(hook, length, rng, title_hint=None, exact_title=False):
+    """Elke video een eigen titel en beschrijving: geen vast sjabloon dat YouTube als herhaling ziet."""
+    base = title_hint or hook
+    fmt = "{hook}" if exact_title else rng.choice(TITLE_FORMATS)
+    title = fmt.format(hook=base, hook_l=base[:1].lower() + base[1:])[:100]
+    tags = ["#intentsfestival", "#ad"] + rng.sample(EXTRA_TAGS, rng.randint(1, 3))
+    rng.shuffle(tags)
+    lines = [rng.choice(CAPTION_LINES)]
+    if rng.random() < 0.5:
+        lines.append("Betaalde samenwerking met @Intentsfestival")
+    else:
+        lines.append("In samenwerking met @Intentsfestival")
+    caption = "\n".join(lines + ["", " ".join(tags)])
     return {"hook": hook, "title": title, "caption": caption, "duration": round(length, 1),
-            "tags": ["intentsfestival", "hardstyle", "festival", "intents2026"]}
+            "tags": ["intentsfestival", "intents festival 2026", "hardstyle", "festival"]}
