@@ -1,0 +1,58 @@
+name: Live sets ophalen
+
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "YouTube-ids om te downloaden (spatie-gescheiden); leeg = alleen lijst"
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  sets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q -U "yt-dlp[default]"
+      - name: Lijst van het kanaal
+        run: |
+          mkdir -p inventory/intents
+          for tab in videos streams; do
+            yt-dlp --flat-playlist --print "%(id)s|%(duration)s|%(title)s" "https://www.youtube.com/@intentsfestival/$tab" || true
+          done | sort -u > inventory/intents/youtube_kanaal.txt
+          wc -l inventory/intents/youtube_kanaal.txt
+          grep -i 2026 inventory/intents/youtube_kanaal.txt || true
+      - uses: actions/cache/restore@v4
+        if: inputs.ids != ''
+        with:
+          path: media/livesets
+          key: media-livesets-v1-latest
+          restore-keys: media-livesets-v1-
+      - name: Downloaden
+        if: inputs.ids != ''
+        run: |
+          mkdir -p media/livesets
+          for id in ${{ inputs.ids }}; do
+            [ -f "media/livesets/$id.mp4" ] && continue
+            yt-dlp -f "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080]" --merge-output-format mp4 \
+              -o "media/livesets/%(id)s.%(ext)s" "https://www.youtube.com/watch?v=$id" || echo "MISLUKT $id"
+          done
+          ls -la media/livesets
+      - uses: actions/cache/save@v4
+        if: inputs.ids != ''
+        with:
+          path: media/livesets
+          key: media-livesets-v1-${{ github.run_id }}
+      - run: |
+          git config user.name "clip-automaat"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add inventory
+          git diff --cached --quiet || (git commit -m "Kanaallijst Intents bijgewerkt" && git pull --rebase origin main && git push)
