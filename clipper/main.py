@@ -104,6 +104,9 @@ def _queued(hhmm, n, camp_id, platform):
 def prepare(day):
     """Maak alle clips voor een dag vooraf (per blok, per positie, per platform)."""
     cfg = load(CONFIG)
+    if cfg.get("paused"):
+        print("Gepauzeerd in config.json, er worden geen clips gemaakt.")
+        return
     state = load(STATE)
     rng = random.Random()
     os.makedirs(QUEUE, exist_ok=True)

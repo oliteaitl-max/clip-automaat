@@ -1,5 +1,5 @@
 {
-  "paused": false,
+  "paused": true,
   "timezone": "Europe/Amsterdam",
   "slots": [
     "08:00",
